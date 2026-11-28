@@ -68,16 +68,25 @@ The pixel stage tracks (x, y) and finds the bay with column comparators, row com
 Three layers. (1) A bit-exact Python model of the chip is checked against the real software detector. (2) The RTL is simulated with Verilator on all 679 video frames: 46,851 bay decisions, zero mismatches with the software. (3) cocotb unit tests hit the edge cases: count exactly at the threshold, hysteresis needing 3 frames, pixels outside bays ignored, overrun, and self-test followed by normal operation.
 
 **Explain the built-in self-test.**
-An LFSR generates pseudo-random test frames inside the chip, and a MISR compresses every bay's count and decision into a 32-bit signature. If the signature equals the golden value from the Python model, the chip passes. My first version used one frame at 25% density. Fault injection showed it missed a stuck top counter bit (counts never reached 4,096) and a hysteresis flip stuck at 0 (one frame never triggers a flip). So it now runs 4 frames at 6, 94, 50 and 25% density. That catches all 10 named faults and about 85% of random gate-level stuck-at faults.
+An LFSR generates pseudo-random test frames inside the chip, and a MISR compresses every bay's count and decision into a 32-bit signature. If the signature equals the golden value from the Python model, the chip passes. My first version used one frame at 25% density. Fault injection showed it missed a stuck top counter bit (counts never reached 4,096) and a hysteresis flip stuck at 0 (one frame never triggers a flip). So it now runs 4 frames at 6, 94, 50 and 25% density. That catches all 10 named faults and 82% of 300 random gate-level stuck-at faults.
 
 **Why not 100% fault coverage?**
 Some logic only works in normal mode: the external pixel input, the configurable threshold and the read port. The self-test never drives those. A production chip would add scan chains and ATPG test patterns on top of BIST to cover them. That's the natural next step.
 
-**What are the synthesis results, and what's missing?**
-7,923 SKY130 HD cells, 1,255 flip-flops, 0.079 mm² of cell area, about 5.2 ns of logic delay against a 20 ns clock. These numbers are before layout. Routing adds wire delay and the die is larger than the cell area. The OpenLane flow (config in `silicon/openlane`) does placement, clock-tree synthesis, routing, STA, DRC and LVS to produce the GDS.
+**Walk me through the physical design.**
+OpenROAD-flow-scripts on SKY130 HD: synthesis, floorplan at 30% target utilization, power grid, global placement, resizing, detailed placement, clock-tree synthesis, global and detailed routing, parasitic extraction, then sign-off timing and power. The result is a 505 × 505 µm die with zero routing DRC and antenna violations. Setup and hold are met at 50 MHz, with +8.37 ns worst slack.
+
+**Something went wrong, what did you do?**
+The first run failed in global routing: "congestion too high". The counter bank had two 69-way, 13-bit read multiplexers (one for counting, one for the end-of-frame sweep) and two write paths, which is a lot of long wires converging on the same flip-flops. Counting and sweeping never happen at the same clock edge, so I merged them into one shared port. I re-ran all verification (still 0 mismatches over 46,851 checks), cell area fell 10%, and the design routed cleanly.
+
+**Pre-layout vs post-layout timing?**
+ABC estimated about 5.5 ns of logic delay. After routing with extracted RC parasitics, the worst register-to-register path is about 11.6 ns, so roughly 85 MHz maximum. Wire delay roughly doubled the delay, mostly across the wide counter multiplexer. That's why sign-off timing is always done after routing.
+
+**What's still missing before tape-out?**
+Transistor-level LVS and full DRC with Magic/Netgen, I/O pads and a padframe (or a harness such as an open-source shuttle wrapper), multi-corner timing (slow/fast corners), and realistic power from simulated switching activity rather than the default.
 
 **What would you improve?**
-Run the full OpenLane flow and close timing at 100 MHz. Add scan insertion for higher coverage. Move the adaptive-threshold preprocessing on-chip with line buffers. Replace the 69-counter register bank with an SRAM macro to cut area.
+Add scan insertion and ATPG for higher test coverage. Replace the 69 × 13 flip-flop counter bank with an SRAM macro, or keep per-segment run-length counts, to cut area and the big multiplexer. Pipeline the counter read to close timing at 100 MHz+. Move the adaptive-threshold preprocessing on-chip with line buffers.
 
 ## Engineering
 

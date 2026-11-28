@@ -3,9 +3,10 @@
 Turns the verified RTL into a chip layout (GDSII) on SkyWater SKY130 and reports
 area, timing after routing (with real wire delays) and power.
 
-This step needs the full OpenROAD toolchain. It was **not** run in the environment
-where this project was built, so no layout numbers are claimed yet. Run it on your
-own machine:
+The committed layout results (`silicon/results/layout.json`, `silicon/layout/bay_engine.gds.gz`)
+were produced with OpenROAD-flow-scripts, see `silicon/layout/run_orfs.sh`. OpenLane 2
+is an alternative, more automated flow (it also runs Magic DRC and Netgen LVS). To
+use it on your own machine:
 
 ```bash
 # one-time: Docker Desktop (Windows/macOS) or Docker Engine (Linux) must be running
@@ -19,5 +20,5 @@ Results appear under `openlane/runs/<timestamp>/`:
 * `final/metrics.json` - die area, worst setup slack, power, wire length
 * `reports/` - timing (STA), DRC and LVS reports
 
-Then copy the key numbers into `silicon/results/summary.json` and the screenshot to
-`docs/screenshots/layout.png`, and they appear on the How it works page.
+Then update `silicon/results/layout.json` and run `python silicon/summarize.py`; the
+How it works page reads its numbers from `silicon/results/summary.json`.

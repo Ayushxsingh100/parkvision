@@ -1,0 +1,21 @@
+{
+  "flow": "OpenROAD-flow-scripts (synthesis, floorplan, placement, CTS, global + detailed routing, parasitic extraction, sign-off STA)",
+  "tools": {"openroad": "2.0-3175-gf12e2f474", "orfs_commit": "552bc27de3105d12b1d93755675cdb1445d08626", "yosys": "0.33", "klayout": "0.30.14"},
+  "technology": "SkyWater SKY130, sky130_fd_sc_hd, typical corner",
+  "clock_period_ns": 20.0,
+  "die_um": [505.42, 505.42],
+  "die_area_mm2": 0.2555,
+  "placed_cell_area_um2": 95953,
+  "core_utilization_pct": 39,
+  "standard_cells_logic": 7830,
+  "setup": {"wns_ns": 0.0, "tns_ns": 0.0, "worst_slack_ns": 8.37, "violations": 0},
+  "hold": {"violations": 0},
+  "worst_reg_to_reg_path_ns": 11.63,
+  "estimated_fmax_mhz": 85,
+  "clock_skew_ns": 0.31,
+  "power_mw": {"total": 15.4, "internal": 5.23, "switching": 10.2, "leakage": 0.00003,
+               "note": "OpenSTA default switching activity at 50 MHz, not a measured workload"},
+  "routing_drc_violations": 0,
+  "antenna_violations": 0,
+  "not_done": "LVS and full-chip Magic DRC sign-off; no IO pads (core-only block)"
+}

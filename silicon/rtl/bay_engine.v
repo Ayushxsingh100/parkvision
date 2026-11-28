@@ -13,6 +13,8 @@
 //                      with comparators + a small ROM (bay_map.vh), register it.
 //   2. Count stage   - if the pixel is an edge inside a bay, add 1 to that
 //                      bay's counter (one shared incrementer, no per-bay adders).
+//                      Counting and the sweep never overlap, so the counter
+//                      bank has a single read port and a single write port.
 //   3. Sweep stage   - after the last pixel of a frame, visit the bays one per
 //                      clock (uses the camera's blanking time):
 //                        raw      = count >= threshold
@@ -115,7 +117,13 @@ module bay_engine (
     // ---------------------------------------------------------- sweep stage
     reg  [IDW-1:0]   idx;
     reg  [IDW-1:0]   free_acc;
-    wire [CNTW-1:0]  cnt_idx    = cnt[idx*CNTW +: CNTW];
+    // single shared port into the counter bank
+    wire             sweeping   = (state == S_SWEEP);
+    wire [IDW-1:0]   port_addr  = sweeping ? idx : s1_bay;
+    wire [CNTW-1:0]  port_rd    = cnt[port_addr*CNTW +: CNTW];
+    wire             port_we    = sweeping || (s1_valid && s1_pix && s1_bay != NO_BAY);
+    wire [CNTW-1:0]  port_wd    = sweeping ? {CNTW{1'b0}} : port_rd + 1'b1;
+    wire [CNTW-1:0]  cnt_idx    = port_rd;
     wire             raw        = cnt_idx >= threshold;
     wire             st_old     = stable[idx];
     wire [1:0]       sk_old     = streak[idx*2 +: 2];
@@ -177,10 +185,12 @@ module bay_engine (
                 end
                 if (src_valid && state == S_SWEEP) overrun <= 1'b1;
 
+                // ---- counter bank: one write per clock (count, or clear during sweep)
+                if (port_we)
+                    cnt[port_addr*CNTW +: CNTW] <= port_wd;
+
                 // ---- count stage
                 if (s1_valid) begin
-                    if (s1_pix && s1_bay != NO_BAY)
-                        cnt[s1_bay*CNTW +: CNTW] <= cnt[s1_bay*CNTW +: CNTW] + 1'b1;
                     if (s1_last) begin
                         state <= S_SWEEP; idx <= 0; free_acc <= 0;
                         if (!bist_mode) signature <= MISR_SEED;   // BIST chains frames
@@ -191,7 +201,6 @@ module bay_engine (
                 if (state == S_SWEEP) begin
                     stable[idx]            <= st_new;
                     streak[idx*2 +: 2]     <= sk_new;
-                    cnt[idx*CNTW +: CNTW]  <= 0;
                     signature              <= misr_next;
                     if (idx == LAST_BAY) begin
                         state       <= S_IDLE;

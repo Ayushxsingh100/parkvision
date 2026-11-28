@@ -163,9 +163,14 @@
     <ul>
       <li><strong>Verified against the software.</strong> Every frame of the parking video is streamed through the simulated chip (Verilator) and compared with the Python detector, bay by bay.</li>
       <li><strong>Self-test built in.</strong> An LFSR generates four pseudo-random test frames with different pixel densities; a 32-bit signature register (MISR) compresses the results. The signature must match a value computed by a bit-exact Python model.</li>
-      <li><strong>Synthesised for a real process.</strong> Yosys maps the design to SkyWater 130 nm standard cells.</li>
+      <li><strong>Laid out as a real chip.</strong> OpenROAD placed and routed the design on SkyWater 130 nm: floorplan, placement, clock tree, routing, parasitic extraction and timing sign-off.</li>
     </ul>
-    <p class="small muted">Not yet done: place and route. Layout area, routed timing and power need the OpenLane flow (config included in <code>silicon/openlane</code>); the numbers here are before layout.</p>
+    <p>The first layout attempt failed: the router ran out of tracks. The cause was two separate 69-way multiplexers reading the counters, one for counting and one for the sweep. They never work at the same time, so I merged them into one shared port. Logic area fell 10% and the design routed cleanly.</p>
+    <figure style="margin:1rem 0 0">
+      <img src="/static/img/chip-layout.jpg" alt="Routed layout of the bay-occupancy chip: dense blue, red and green metal wiring filling a square die" loading="lazy" style="width:100%;border-radius:4px">
+      <figcaption class="small muted" style="margin-top:.4rem">The routed chip, 0.51 × 0.51 mm. Blue is metal 1, red metal 2 (vertical wires), green metal 3 (horizontal wires). Power grid hidden.</figcaption>
+    </figure>
+    <p class="small muted" style="margin-top:.75rem">Not done: transistor-level LVS and full Magic DRC sign-off, and I/O pads. This is a core block, not a packaged chip.</p>
   </div>
   <div class="panel">
     <h3 style="margin-bottom:.75rem">The chip, block by block</h3>
@@ -212,7 +217,7 @@
       <li><h3>Cameras</h3><p class="small muted">Recorded clips (demo) or RTSP streams (live).</p></li>
       <li><h3>Vision pipeline</h3><p class="small muted">YOLOv8 + DeepSORT + speed lines; pixel counting with hysteresis.</p></li>
       <li><h3>Flask + Socket.IO server</h3><p class="small muted">Bay states and speed readings are pushed to every open page instantly.</p></li>
-      <li><h3>Optional: custom silicon</h3><p class="small muted">The bay counter as a verified SKY130 chip design with built-in self-test.</p></li>
+      <li><h3>Optional: custom silicon</h3><p class="small muted">The bay counter as a verified, placed-and-routed SKY130 chip with built-in self-test.</p></li>
       <li><h3>Decisions</h3><p class="small muted">Fuzzy recommendation, GA allocation, ANFIS price, PSO route, LSTM forecast, fuzzy violation check.</p></li>
       <li><h3>People</h3><p class="small muted">Drivers book and get a QR ticket; operators manage bays and review violations.</p></li>
     </ol>
@@ -252,14 +257,22 @@
     const c = m.silicon;
     if (c) {
       const v = c.verification, sy = c.synthesis, st = c.self_test;
+      const L = c.layout;
       const rows = [
         ["Bay checks against the Python detector", `${v.bay_checks.toLocaleString("en-IN")} (${v.frames} frames), ${v.bay_mismatches} mismatches`],
         ["Standard cells (SKY130 HD)", `${sy.cells.toLocaleString("en-IN")}, of which ${sy.flip_flops.toLocaleString("en-IN")} flip-flops`],
-        ["Cell area before layout", `${sy.cell_area_mm2} mm²`],
-        ["Logic delay estimate", `${sy.estimated_logic_delay_ns} ns (target clock 20 ns, 50 MHz)`],
+      ];
+      if (L) rows.push(
+        ["Die size after layout", `${L.die_um[0]} × ${L.die_um[1]} µm (${L.die_area_mm2} mm²)`],
+        ["Timing at 50 MHz, after routing", `met, worst slack +${L.setup.worst_slack_ns} ns; 0 hold violations`],
+        ["Fastest clock this layout supports", `about ${L.estimated_fmax_mhz} MHz (${c.throughput.max_frames_per_second_at_fmax} frames/s)`],
+        ["Routing design-rule violations", `${L.routing_drc_violations}`],
+        ["Power at 50 MHz (default activity)", `${L.power_mw.total} mW`],
+      );
+      rows.push(
         ["Throughput at 50 MHz", `${c.throughput.frames_per_second} frames per second`],
         ["Self-test, injected faults caught", `${st.named_faults_detected} named; ${st.sampled_gate_faults_detected_pct}% of ${st.sampled_gate_faults} random gate faults`],
-      ];
+      );
       $("chip-stats").innerHTML = rows.map(([k, val]) => `<tr><td>${k}</td><td class="num"><strong>${PV.esc(val)}</strong></td></tr>`).join("");
     }
     const t = m.fuzzy_tuning;

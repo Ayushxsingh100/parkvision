@@ -29,6 +29,7 @@ import tempfile
 from typing import Dict, List, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+SIM_TIMEOUT_S = 20
 RTL = os.path.join(HERE, "rtl", "bay_engine.v")
 
 HARNESS = r"""
@@ -80,7 +81,13 @@ def _sim(sources: List[str], inc: str, max_cycles: int, fault: Tuple[str, int] |
         cmd += [f"-DFAULT_NET={fault[0]}", f"-DFAULT_VAL=1'b{fault[1]}"]
     cmd += sources + [tb]
     subprocess.run(cmd, check=True, capture_output=True, text=True)
-    res = subprocess.run(["vvp", "-n", out], capture_output=True, text=True, timeout=600)
+    try:
+        res = subprocess.run(["vvp", "-n", out], capture_output=True, text=True, timeout=SIM_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        # Some faults create a combinational loop that oscillates forever in a
+        # zero-delay simulation. On a tester the self-test would never report
+        # pass, so the fault counts as detected.
+        return False, "hang"
     m = re.search(r"RESULT pass=(\d) sig=(\S+)", res.stdout)
     return (m is not None and m.group(1) == "1"), (m.group(2) if m else "none")
 

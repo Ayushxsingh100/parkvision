@@ -7,28 +7,70 @@
     "bay_mismatches": 0,
     "free_count_mismatches": 0,
     "self_test_before_and_after": "pass",
-    "unit_tests": "5 cocotb tests pass (tiny lot)"
+    "unit_tests": "5 cocotb tests (tiny lot)"
   },
   "synthesis": {
     "tool": "Yosys 0.33 + ABC",
-    "cells": 7923,
+    "cells": 7613,
     "flip_flops": 1255,
-    "cell_area_um2": 78551.6,
-    "cell_area_mm2": 0.0786,
-    "estimated_logic_delay_ns": 5.23,
+    "cell_area_um2": 70650.3,
+    "cell_area_mm2": 0.0707,
+    "estimated_logic_delay_ns": 5.59,
     "note": "pre-layout: logic delay without wires; area of standard cells only"
   },
   "throughput": {
     "clock_mhz": 50,
     "cycles_per_frame": 792071,
-    "frames_per_second": 63.1
+    "frames_per_second": 63.1,
+    "max_frames_per_second_at_fmax": 107.3
   },
   "self_test": {
     "frames": 4,
     "cycles": 3168292,
     "named_faults_detected": "10/10",
-    "sampled_gate_faults_detected_pct": 84.7,
+    "sampled_gate_faults_detected_pct": 82.0,
     "sampled_gate_faults": 300,
     "fault_campaign_design": "tiny lot (same RTL, 5 bays) so each fault simulates in milliseconds"
+  },
+  "layout": {
+    "flow": "OpenROAD-flow-scripts (synthesis, floorplan, placement, CTS, global + detailed routing, parasitic extraction, sign-off STA)",
+    "tools": {
+      "openroad": "2.0-3175-gf12e2f474",
+      "orfs_commit": "552bc27de3105d12b1d93755675cdb1445d08626",
+      "yosys": "0.33",
+      "klayout": "0.30.14"
+    },
+    "technology": "SkyWater SKY130, sky130_fd_sc_hd, typical corner",
+    "clock_period_ns": 20.0,
+    "die_um": [
+      505.42,
+      505.42
+    ],
+    "die_area_mm2": 0.2555,
+    "placed_cell_area_um2": 95953,
+    "core_utilization_pct": 39,
+    "standard_cells_logic": 7830,
+    "setup": {
+      "wns_ns": 0.0,
+      "tns_ns": 0.0,
+      "worst_slack_ns": 8.37,
+      "violations": 0
+    },
+    "hold": {
+      "violations": 0
+    },
+    "worst_reg_to_reg_path_ns": 11.63,
+    "estimated_fmax_mhz": 85,
+    "clock_skew_ns": 0.31,
+    "power_mw": {
+      "total": 15.4,
+      "internal": 5.23,
+      "switching": 10.2,
+      "leakage": 3e-05,
+      "note": "OpenSTA default switching activity at 50 MHz, not a measured workload"
+    },
+    "routing_drc_violations": 0,
+    "antenna_violations": 0,
+    "not_done": "LVS and full-chip Magic DRC sign-off; no IO pads (core-only block)"
   }
 }

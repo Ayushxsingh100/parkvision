@@ -8,22 +8,22 @@
     "missed": []
   },
   "gate_level": {
-    "netlist_wire_bits": 962,
+    "netlist_wire_bits": 772,
     "sampled_faults": 300,
-    "detected": 254,
-    "coverage_pct": 84.7,
+    "detected": 246,
+    "coverage_pct": 82.0,
     "fault_free_pass": true,
     "undetected_examples": [
-      "_464_ stuck-at-1",
-      "_200_ stuck-at-1",
-      "_368_ stuck-at-1",
-      "_418_ stuck-at-0",
-      "rd_occupied stuck-at-1",
-      "_219_ stuck-at-1",
-      "_606_ stuck-at-1",
-      "_813_[2] stuck-at-1",
       "_35_ stuck-at-0",
-      "_494_ stuck-at-1"
+      "_36_ stuck-at-0",
+      "_75_ stuck-at-1",
+      "_90_ stuck-at-1",
+      "_66_ stuck-at-1",
+      "_39_ stuck-at-0",
+      "_224_ stuck-at-1",
+      "_631_[0] stuck-at-1",
+      "_600_ stuck-at-0",
+      "_138_ stuck-at-1"
     ]
   }
 }
