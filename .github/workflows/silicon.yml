@@ -1,0 +1,19 @@
+name: silicon
+on: [push, pull_request]
+jobs:
+  verify-chip:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y iverilog verilator yosys
+      - run: pip install -r requirements.txt opencv-python-headless cocotb pytest
+      - name: Unit tests and fault injection (tiny lot)
+        run: cd silicon && make test
+      - name: Bit-for-bit check against the Python detector on all 679 video frames
+        run: cd silicon && make verify
+      - name: Synthesis to SKY130 standard cells
+        run: cd silicon && make synth

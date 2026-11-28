@@ -154,6 +154,52 @@
   </div>
 </section>
 
+
+<section class="chapter" aria-labelledby="h-silicon">
+  <div>
+    <p class="kicker">Digital chip design</p>
+    <h2 id="h-silicon">From Python to silicon</h2>
+    <p>The bay counter is simple enough to be a chip. ParkVision includes a Verilog design that does the same job in hardware: pixels stream in one per clock, a small lookup finds which bay each pixel belongs to, and a bank of 69 counters adds up edge pixels. After each frame the chip visits the bays one per clock, applying the threshold and the 3-frame hysteresis.</p>
+    <ul>
+      <li><strong>Verified against the software.</strong> Every frame of the parking video is streamed through the simulated chip (Verilator) and compared with the Python detector, bay by bay.</li>
+      <li><strong>Self-test built in.</strong> An LFSR generates four pseudo-random test frames with different pixel densities; a 32-bit signature register (MISR) compresses the results. The signature must match a value computed by a bit-exact Python model.</li>
+      <li><strong>Synthesised for a real process.</strong> Yosys maps the design to SkyWater 130 nm standard cells.</li>
+    </ul>
+    <p class="small muted">Not yet done: place and route. Layout area, routed timing and power need the OpenLane flow (config included in <code>silicon/openlane</code>); the numbers here are before layout.</p>
+  </div>
+  <div class="panel">
+    <h3 style="margin-bottom:.75rem">The chip, block by block</h3>
+    <svg viewBox="0 0 560 300" role="img" aria-labelledby="chip-t chip-d" style="width:100%;height:auto">
+      <title id="chip-t">Bay-occupancy chip block diagram</title>
+      <desc id="chip-d">Pixels or self-test patterns enter, a bay lookup feeds a bank of 69 counters, an end-of-frame sweep applies threshold and hysteresis, producing bay results and a self-test signature.</desc>
+      <g font-family="Overpass, sans-serif" font-size="13" fill="#23272B">
+        <rect x="10" y="20" width="120" height="50" rx="4" fill="#fff" stroke="#23272B" stroke-width="1.5"/>
+        <text x="70" y="42" text-anchor="middle" font-weight="700">Pixel in</text><text x="70" y="59" text-anchor="middle" font-size="11" fill="#5B636B">1 per clock</text>
+        <rect x="10" y="110" width="120" height="50" rx="4" fill="#FBEBB5" stroke="#C9A227" stroke-width="1.5"/>
+        <text x="70" y="132" text-anchor="middle" font-weight="700">LFSR</text><text x="70" y="149" text-anchor="middle" font-size="11" fill="#6B5200">self-test pixels</text>
+        <path d="M130 45 H160 M130 135 H145 V60 H160" fill="none" stroke="#23272B" stroke-width="1.5"/>
+        <rect x="160" y="20" width="120" height="50" rx="4" fill="#fff" stroke="#23272B" stroke-width="1.5"/>
+        <text x="220" y="42" text-anchor="middle" font-weight="700">Bay lookup</text><text x="220" y="59" text-anchor="middle" font-size="11" fill="#5B636B">comparators + ROM</text>
+        <path d="M280 45 H310" stroke="#23272B" stroke-width="1.5"/>
+        <rect x="310" y="20" width="120" height="50" rx="4" fill="#D9E5F7" stroke="#1F5FBF" stroke-width="1.5"/>
+        <text x="370" y="42" text-anchor="middle" font-weight="700">69 counters</text><text x="370" y="59" text-anchor="middle" font-size="11" fill="#174A96">13 bits each</text>
+        <path d="M370 70 V110" stroke="#23272B" stroke-width="1.5"/>
+        <rect x="310" y="110" width="120" height="50" rx="4" fill="#fff" stroke="#23272B" stroke-width="1.5"/>
+        <text x="370" y="132" text-anchor="middle" font-weight="700">Sweep</text><text x="370" y="149" text-anchor="middle" font-size="11" fill="#5B636B">threshold + hysteresis</text>
+        <path d="M430 135 H450 V45 H460 M450 135 V225 H460" fill="none" stroke="#23272B" stroke-width="1.5"/>
+        <rect x="460" y="20" width="92" height="50" rx="4" fill="#D8EFE3" stroke="#2E9E6A" stroke-width="1.5"/>
+        <text x="506" y="42" text-anchor="middle" font-weight="700">Results</text><text x="506" y="59" text-anchor="middle" font-size="11" fill="#1C6B47">free / occupied</text>
+        <rect x="460" y="200" width="92" height="50" rx="4" fill="#FBEBB5" stroke="#C9A227" stroke-width="1.5"/>
+        <text x="506" y="222" text-anchor="middle" font-weight="700">MISR</text><text x="506" y="239" text-anchor="middle" font-size="11" fill="#6B5200">pass / fail</text>
+        <text x="10" y="285" font-size="11" fill="#5B636B">Yellow blocks are only active during the built-in self-test.</text>
+      </g>
+    </svg>
+    <div class="table-wrap" style="margin-top:.75rem"><table>
+      <tbody id="chip-stats"><tr><td class="empty">Loading results…</td></tr></tbody>
+    </table></div>
+  </div>
+</section>
+
 <section class="chapter" aria-labelledby="h-arch">
   <div>
     <p class="kicker">System design</p>
@@ -166,6 +212,7 @@
       <li><h3>Cameras</h3><p class="small muted">Recorded clips (demo) or RTSP streams (live).</p></li>
       <li><h3>Vision pipeline</h3><p class="small muted">YOLOv8 + DeepSORT + speed lines; pixel counting with hysteresis.</p></li>
       <li><h3>Flask + Socket.IO server</h3><p class="small muted">Bay states and speed readings are pushed to every open page instantly.</p></li>
+      <li><h3>Optional: custom silicon</h3><p class="small muted">The bay counter as a verified SKY130 chip design with built-in self-test.</p></li>
       <li><h3>Decisions</h3><p class="small muted">Fuzzy recommendation, GA allocation, ANFIS price, PSO route, LSTM forecast, fuzzy violation check.</p></li>
       <li><h3>People</h3><p class="small muted">Drivers book and get a QR ticket; operators manage bays and review violations.</p></li>
     </ol>
@@ -202,6 +249,19 @@
   document.querySelectorAll('input[name="fz-vt"]').forEach((r) => r.addEventListener("change", fuzzy));
   fuzzy();
   PV.api("/api/ai/metrics").then((m) => {
+    const c = m.silicon;
+    if (c) {
+      const v = c.verification, sy = c.synthesis, st = c.self_test;
+      const rows = [
+        ["Bay checks against the Python detector", `${v.bay_checks.toLocaleString("en-IN")} (${v.frames} frames), ${v.bay_mismatches} mismatches`],
+        ["Standard cells (SKY130 HD)", `${sy.cells.toLocaleString("en-IN")}, of which ${sy.flip_flops.toLocaleString("en-IN")} flip-flops`],
+        ["Cell area before layout", `${sy.cell_area_mm2} mm²`],
+        ["Logic delay estimate", `${sy.estimated_logic_delay_ns} ns (target clock 20 ns, 50 MHz)`],
+        ["Throughput at 50 MHz", `${c.throughput.frames_per_second} frames per second`],
+        ["Self-test, injected faults caught", `${st.named_faults_detected} named; ${st.sampled_gate_faults_detected_pct}% of ${st.sampled_gate_faults} random gate faults`],
+      ];
+      $("chip-stats").innerHTML = rows.map(([k, val]) => `<tr><td>${k}</td><td class="num"><strong>${PV.esc(val)}</strong></td></tr>`).join("");
+    }
     const t = m.fuzzy_tuning;
     if (t && t.test_regret_tuned_s != null) {
       $("fz-tuning").innerHTML = `On 120 held-out lot states, average regret fell from <strong>${t.test_regret_default_s} s</strong> with hand-set boundaries to <strong>${t.test_regret_tuned_s} s</strong> after tuning (training lots: ${t.train_regret_default_s} s to ${t.train_regret_tuned_s} s).`;

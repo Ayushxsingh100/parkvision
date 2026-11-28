@@ -338,6 +338,11 @@ def api_ai_metrics():
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
             out["fuzzy_tuning"] = json.load(f)
+    chip = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "silicon", "results", "summary.json")
+    if os.path.exists(chip):
+        with open(chip, encoding="utf-8") as f:
+            out["silicon"] = json.load(f)
     return jsonify(out)
 
 

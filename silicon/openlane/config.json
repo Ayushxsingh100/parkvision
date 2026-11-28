@@ -1,0 +1,11 @@
+{
+  "DESIGN_NAME": "bay_engine",
+  "VERILOG_FILES": "dir::../rtl/bay_engine.v",
+  "VERILOG_INCLUDE_DIRS": ["dir::../gen/lot_a"],
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 20,
+  "FP_CORE_UTIL": 45,
+  "PL_TARGET_DENSITY_PCT": 55,
+  "PDK": "sky130A",
+  "STD_CELL_LIBRARY": "sky130_fd_sc_hd"
+}

@@ -1,0 +1,86 @@
+
+6. Printing statistics.
+
+=== bay_engine ===
+
+   Number of wires:               5807
+   Number of wire bits:           7949
+   Number of public wires:          37
+   Number of public wire bits:    1283
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:               7923
+     sky130_fd_sc_hd__a2111o_1       5
+     sky130_fd_sc_hd__a2111oi_0     15
+     sky130_fd_sc_hd__a211o_1        6
+     sky130_fd_sc_hd__a211oi_1     134
+     sky130_fd_sc_hd__a21boi_0       8
+     sky130_fd_sc_hd__a21o_1        26
+     sky130_fd_sc_hd__a21oi_1      685
+     sky130_fd_sc_hd__a221oi_1      31
+     sky130_fd_sc_hd__a22o_1        38
+     sky130_fd_sc_hd__a22oi_1      365
+     sky130_fd_sc_hd__a2bb2oi_1     64
+     sky130_fd_sc_hd__a311oi_1      81
+     sky130_fd_sc_hd__a31o_1         4
+     sky130_fd_sc_hd__a31oi_1      109
+     sky130_fd_sc_hd__a32o_1         7
+     sky130_fd_sc_hd__a32oi_1       70
+     sky130_fd_sc_hd__a41o_1         1
+     sky130_fd_sc_hd__a41oi_1        7
+     sky130_fd_sc_hd__and2_0        44
+     sky130_fd_sc_hd__and3_1        69
+     sky130_fd_sc_hd__and3b_1        1
+     sky130_fd_sc_hd__and4_1         6
+     sky130_fd_sc_hd__and4b_1        1
+     sky130_fd_sc_hd__clkinv_1      36
+     sky130_fd_sc_hd__dfrtp_1     1201
+     sky130_fd_sc_hd__dfstp_2       54
+     sky130_fd_sc_hd__lpflow_inputiso1p_1     51
+     sky130_fd_sc_hd__lpflow_isobufsrc_1     31
+     sky130_fd_sc_hd__maj3_1        10
+     sky130_fd_sc_hd__mux2_1        13
+     sky130_fd_sc_hd__mux2i_1       36
+     sky130_fd_sc_hd__mux4_2       646
+     sky130_fd_sc_hd__nand2_1     1041
+     sky130_fd_sc_hd__nand2b_1      18
+     sky130_fd_sc_hd__nand3_1      220
+     sky130_fd_sc_hd__nand3b_1       7
+     sky130_fd_sc_hd__nand4_1      142
+     sky130_fd_sc_hd__nand4b_1       6
+     sky130_fd_sc_hd__nand4bb_1      1
+     sky130_fd_sc_hd__nor2_1      1093
+     sky130_fd_sc_hd__nor2b_1       21
+     sky130_fd_sc_hd__nor3_1       179
+     sky130_fd_sc_hd__nor3b_1       14
+     sky130_fd_sc_hd__nor4_1       148
+     sky130_fd_sc_hd__nor4b_1        8
+     sky130_fd_sc_hd__nor4bb_1       2
+     sky130_fd_sc_hd__o2111a_1       4
+     sky130_fd_sc_hd__o2111ai_1      5
+     sky130_fd_sc_hd__o211a_1       12
+     sky130_fd_sc_hd__o211ai_1      23
+     sky130_fd_sc_hd__o21a_1        33
+     sky130_fd_sc_hd__o21ai_0      768
+     sky130_fd_sc_hd__o21bai_1       8
+     sky130_fd_sc_hd__o221a_1        1
+     sky130_fd_sc_hd__o221ai_1       1
+     sky130_fd_sc_hd__o22a_1        30
+     sky130_fd_sc_hd__o22ai_1       10
+     sky130_fd_sc_hd__o2bb2ai_1      1
+     sky130_fd_sc_hd__o311ai_0       2
+     sky130_fd_sc_hd__o31a_1         6
+     sky130_fd_sc_hd__o31ai_1       29
+     sky130_fd_sc_hd__o32ai_1        4
+     sky130_fd_sc_hd__o41ai_1        9
+     sky130_fd_sc_hd__or3_1         48
+     sky130_fd_sc_hd__or3b_1         2
+     sky130_fd_sc_hd__or4_1         43
+     sky130_fd_sc_hd__or4b_1         3
+     sky130_fd_sc_hd__xnor2_1       79
+     sky130_fd_sc_hd__xnor3_1        3
+     sky130_fd_sc_hd__xor2_1        44
+
+   Chip area for module '\bay_engine': 78551.587200
+

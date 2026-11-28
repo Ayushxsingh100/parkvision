@@ -1,0 +1,29 @@
+{
+  "design": "tiny test lot (same RTL, 5 bays, 64x32 frame)",
+  "named": {
+    "fault_free_pass": true,
+    "signature": "337ed2cf",
+    "injected": 10,
+    "detected": 10,
+    "missed": []
+  },
+  "gate_level": {
+    "netlist_wire_bits": 962,
+    "sampled_faults": 300,
+    "detected": 254,
+    "coverage_pct": 84.7,
+    "fault_free_pass": true,
+    "undetected_examples": [
+      "_464_ stuck-at-1",
+      "_200_ stuck-at-1",
+      "_368_ stuck-at-1",
+      "_418_ stuck-at-0",
+      "rd_occupied stuck-at-1",
+      "_219_ stuck-at-1",
+      "_606_ stuck-at-1",
+      "_813_[2] stuck-at-1",
+      "_35_ stuck-at-0",
+      "_494_ stuck-at-1"
+    ]
+  }
+}

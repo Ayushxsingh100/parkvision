@@ -55,6 +55,24 @@ ParkVision watches a car park through two cameras. It works out which of the 69 
 | Routing | PSO over 4 waypoints; cost = length + off-road + aisle congestion + sharp turns, checked every 6 px | `soft_computing/pso_router.py` | 0 off-road samples on all tested bays |
 | Forecast | 2-layer LSTM on 6-hour windows, trained in PyTorch, NumPy inference on the server | `soft_computing/occupancy_forecaster.py`, `tools/train_forecaster.py` | Test MAE 2.81 pts vs 4.55 seasonal / 8.02 persistence (synthetic data) |
 
+### Custom silicon: the bay counter as a chip
+
+`silicon/` holds a hardware version of the bay-occupancy stage, written in Verilog for the SkyWater SKY130 process.
+
+![Chip block diagram and verification results](docs/screenshots/silicon.png)
+
+- **Streaming design.** One edge pixel per clock. A bay lookup (comparators and a ROM generated from `config/parking_slots.json`) feeds 69 13-bit counters through one shared incrementer. During the camera's blanking time, a sweep visits one bay per clock, applies the threshold and 3-frame hysteresis, and clears the counter.
+- **Verified bit-for-bit.** All 679 video frames streamed through a Verilator simulation: **46,851 bay decisions, 0 mismatches** with the Python detector. Five cocotb unit tests cover the threshold boundary, hysteresis, overrun and self-test.
+- **Built-in self-test.** An LFSR generates 4 test frames (6, 94, 50 and 25% ones, so every counter bit toggles and hysteresis flips). A 32-bit MISR compresses the results against a golden signature computed by the bit-exact Python model (`silicon/model.py`). Results: 10/10 hand-picked stuck-at faults detected, and 84.7% of 300 random gate-level faults (the misses are mostly normal-mode-only paths such as the read port).
+- **Synthesis** (Yosys + ABC, sky130_fd_sc_hd, typical corner): 7,923 cells, 1,255 flip-flops, 0.079 mm² of cell area. Estimated logic delay 5.2 ns, against a 20 ns (50 MHz) clock. That's 63 frames per second for a 1100×720 camera.
+- **Not done yet:** place and route. `silicon/openlane/` has the OpenLane 2 config and instructions to produce the GDS layout, routed timing and power on your own machine. The figures above are pre-layout.
+
+```bash
+sudo apt install iverilog verilator yosys      # or the equivalent on your OS
+pip install -r requirements-live.txt cocotb
+cd silicon && make all                          # gen, verify, test, faults, synth
+```
+
 ### Demo mode and live mode
 
 - **Live mode** runs the vision pipeline on the camera sources inside the server. It needs about 1.5 GB of RAM and a decent CPU or a GPU.
@@ -90,7 +108,8 @@ YOLO weights download automatically into `models/` on first use. To use a real c
 | `python tools/train_forecaster.py` | Train the LSTM and print its error against two baselines |
 | `python tools/tune_fuzzy.py` | PSO-tune the fuzzy allocator; writes `backend/config_optimized.json` |
 | `python tools/slot_picker.py` | Click to define bay rectangles for a new camera view |
-| `pytest -q` | Run the test suite (36 tests) |
+| `pytest -q` | Run the test suite (36 tests; +2 hardware tests when iverilog and cocotb are installed) |
+| `cd silicon && make all` | Chip: verify against Python on every frame, unit and fault tests, SKY130 synthesis |
 
 ## Deploy for free (Render)
 
@@ -120,6 +139,8 @@ Free Render services sleep after 15 minutes without visitors and take about a mi
 backend/          Flask app, auth, storage, camera runtime (demo replay + live), PDF tickets
 detection/        bay occupancy, YOLOv8, DeepSORT, speed, number plates
 soft_computing/   fuzzy allocator, PSO tuner, GA, ANFIS pricing, PSO router, LSTM, violation FIS
+silicon/          Verilog chip for bay counting: RTL, bit-exact model, Verilator + cocotb tests,
+                  BIST fault campaign, SKY130 synthesis, OpenLane config
 templates/ static/  the web interface (no build step; vanilla JS + Socket.IO)
 config/           bay calibration (parking_slots.json)
 demo_data/        timeline produced by tools/precompute_demo.py
@@ -147,6 +168,7 @@ videos/           source clips          tools/   offline scripts          tests/
 - Entry-lane clip: `car-detection.mp4` from [Intel IoT DevKit sample videos](https://github.com/intel-iot-devkit/sample-videos), CC BY 4.0.
 - Lot clip and reference image (`videos/parking_lot.mp4`, `carParkImg.png`): carried over from the original project. They appear to come from the CVZone parking-space-counter tutorial; check the source's terms before commercial use.
 - [Overpass](https://github.com/RedHatOfficial/Overpass) typeface, SIL Open Font License. Socket.IO client, MIT.
+- SkyWater SKY130 standard-cell library (Apache 2.0), fetched at build time from OpenROAD-flow-scripts. Open-source EDA: Icarus Verilog, Verilator, Yosys, cocotb, OpenLane.
 - Live mode uses [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) (AGPL-3.0), DeepSORT-realtime and EasyOCR. Demo mode does not include them.
 
 Code: MIT licence, see `LICENSE`.

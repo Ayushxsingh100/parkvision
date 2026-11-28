@@ -16,3 +16,10 @@ tmp/
 models/*.pt
 runs/
 *.tmp
+
+# hardware build outputs
+silicon/build/
+silicon/openlane/runs/
+silicon/gen/tiny/
+silicon/tests/*.xml
+results.xml

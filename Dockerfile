@@ -12,6 +12,7 @@ COPY detection detection
 COPY soft_computing soft_computing
 COPY config config
 COPY demo_data demo_data
+COPY silicon/results silicon/results
 COPY static static
 COPY templates templates
 COPY cameras.json wsgi.py run.py ./

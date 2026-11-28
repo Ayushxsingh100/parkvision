@@ -56,6 +56,29 @@ Mean absolute error 2.81 percentage points for next-hour occupancy on 4 held-out
 **Why NumPy inference instead of PyTorch on the server?**
 PyTorch adds over a gigabyte. The forward pass of a small LSTM is a few matrix multiplications. The training script checks that the NumPy output matches PyTorch (largest difference about 7e-8).
 
+## Custom silicon (for semiconductor / VLSI interviews)
+
+**Why put the bay counter in hardware?**
+It is the step that touches every pixel: 792,000 per frame. In hardware it costs one clock per pixel, with no CPU, so a 50 MHz chip handles 63 frames per second, and a camera could ship with it built in. It is also simple and well-defined, which makes it a good first chip.
+
+**Walk me through the architecture.**
+The pixel stage tracks (x, y) and finds the bay with column comparators, row comparators and a small ROM, all generated from the same JSON the software uses. The count stage has 69 13-bit counters and one shared incrementer. Only one pixel arrives per clock, so 69 adders would waste area. The sweep stage runs after the last pixel, one bay per clock, during the camera's blanking time. It applies threshold and hysteresis and clears the counter. That costs 69 cycles, against 792,000 for the frame.
+
+**How do you know it is correct?**
+Three layers. (1) A bit-exact Python model of the chip is checked against the real software detector. (2) The RTL is simulated with Verilator on all 679 video frames: 46,851 bay decisions, zero mismatches with the software. (3) cocotb unit tests hit the edge cases: count exactly at the threshold, hysteresis needing 3 frames, pixels outside bays ignored, overrun, and self-test followed by normal operation.
+
+**Explain the built-in self-test.**
+An LFSR generates pseudo-random test frames inside the chip, and a MISR compresses every bay's count and decision into a 32-bit signature. If the signature equals the golden value from the Python model, the chip passes. My first version used one frame at 25% density. Fault injection showed it missed a stuck top counter bit (counts never reached 4,096) and a hysteresis flip stuck at 0 (one frame never triggers a flip). So it now runs 4 frames at 6, 94, 50 and 25% density. That catches all 10 named faults and about 85% of random gate-level stuck-at faults.
+
+**Why not 100% fault coverage?**
+Some logic only works in normal mode: the external pixel input, the configurable threshold and the read port. The self-test never drives those. A production chip would add scan chains and ATPG test patterns on top of BIST to cover them. That's the natural next step.
+
+**What are the synthesis results, and what's missing?**
+7,923 SKY130 HD cells, 1,255 flip-flops, 0.079 mm² of cell area, about 5.2 ns of logic delay against a 20 ns clock. These numbers are before layout. Routing adds wire delay and the die is larger than the cell area. The OpenLane flow (config in `silicon/openlane`) does placement, clock-tree synthesis, routing, STA, DRC and LVS to produce the GDS.
+
+**What would you improve?**
+Run the full OpenLane flow and close timing at 100 MHz. Add scan insertion for higher coverage. Move the adaptive-threshold preprocessing on-chip with line buffers. Replace the 69-counter register bank with an SRAM macro to cut area.
+
 ## Engineering
 
 **How do pages update live?** Socket.IO (WebSockets) pushes bay changes, speed readings and bookings.
