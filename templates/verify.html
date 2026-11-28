@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Ticket {{ receipt_id }}{% endblock %}
+{% block content %}
+<div style="max-width:560px;margin-inline:auto">
+  {% if not receipt %}
+    <h1>Ticket not found</h1>
+    <div class="notice error" style="margin-top:1rem"><p>No ticket with the number <strong>{{ receipt_id }}</strong> exists. Check the number on the ticket. Demo data resets whenever the server restarts.</p></div>
+  {% else %}
+    <h1>Ticket {{ receipt.receipt_id }}</h1>
+    {% if status == 'valid' %}
+      <div class="notice" style="border-color:var(--free);background:#DDF1E6;margin-top:1rem"><p><strong>Valid.</strong> This ticket is genuine and the parking time has not run out.</p></div>
+    {% elif status == 'expired' %}
+      <div class="notice warn" style="margin-top:1rem"><p><strong>Expired.</strong> The ticket is genuine but the paid time is over.</p></div>
+    {% else %}
+      <div class="notice error" style="margin-top:1rem"><p><strong>Cancelled.</strong> The booking behind this ticket was cancelled.</p></div>
+    {% endif %}
+    <article class="ticket" style="margin-top:1.5rem">
+      <header><span class="p-sign" aria-hidden="true">P</span><div><strong>ParkVision, Lot A</strong><br><span class="small muted">{{ 'Booked online' if receipt.source == 'booking' else 'Issued at the gate' }}</span></div></header>
+      <div class="plate-row"><span class="plate large" data-plate="{{ receipt.plate }}">{{ receipt.plate }}</span></div>
+      <dl>
+        {% if receipt.bay %}<dt>Bay</dt><dd>{{ receipt.bay }}</dd>{% endif %}
+        <dt>Vehicle</dt><dd>{{ receipt.vehicle_label }}</dd>
+        <dt>From</dt><dd data-dt="{{ receipt.entry_time }}">{{ receipt.entry_time }}</dd>
+        <dt>Until</dt><dd data-dt="{{ receipt.exit_time }}">{{ receipt.exit_time }}</dd>
+      </dl>
+      <div class="total"><span>Total paid</span><strong>₹{{ '%.2f'|format(receipt.total) }}</strong></div>
+    </article>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll("[data-dt]").forEach((el) => (el.textContent = PV.dateTime(el.dataset.dt)));
+document.querySelectorAll("[data-plate]").forEach((el) => (el.textContent = PV.spacedPlate(el.dataset.plate)));
+</script>
+{% endblock %}

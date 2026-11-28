@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<section id="login-view" hidden style="max-width:420px;margin:1rem auto">
+  <h1 style="font-size:2rem">Admin sign-in</h1>
+  <p class="muted" style="margin-top:.5rem">Operators manage bookings, close bays for maintenance and review violations.</p>
+  <form class="panel" id="login-form" style="margin-top:1.25rem">
+    <div class="field"><label for="u">Username</label><input id="u" type="text" autocomplete="username" required></div>
+    <div class="field"><label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required></div>
+    <p class="form-error" id="login-error" role="alert"></p>
+    <button class="btn wide" type="submit">Sign in</button>
+  </form>
+  <p class="small muted">The password is set with the <code>ADMIN_PASSWORD</code> environment variable when the server starts.</p>
+</section>
+
+<section id="admin-view" hidden>
+  <div class="page-head">
+    <div><h1>Operations</h1><p id="who"></p></div>
+    <button class="btn secondary small" id="logout" type="button">Sign out</button>
+  </div>
+
+  <dl class="kpis">
+    <div><dt>Bays free</dt><dd id="k-free">–</dd></div>
+    <div><dt>Lot full</dt><dd id="k-occ">–</dd></div>
+    <div><dt>Confirmed bookings</dt><dd id="k-book">–</dd></div>
+    <div><dt>Tickets issued</dt><dd id="k-tix">–</dd></div>
+    <div><dt>Revenue (demo)</dt><dd id="k-rev">–</dd></div>
+    <div><dt>Violations</dt><dd id="k-vio">–</dd></div>
+  </dl>
+
+  <div class="tabs" role="tablist" aria-label="Admin sections">
+    <button role="tab" aria-selected="true" aria-controls="tab-bookings" id="t-bookings">Bookings</button>
+    <button role="tab" aria-selected="false" aria-controls="tab-tickets" id="t-tickets">Tickets</button>
+    <button role="tab" aria-selected="false" aria-controls="tab-violations" id="t-violations">Violations</button>
+    <button role="tab" aria-selected="false" aria-controls="tab-bays" id="t-bays">Bays</button>
+    <button role="tab" aria-selected="false" aria-controls="tab-pricing" id="t-pricing">Pricing and tuning</button>
+    <button role="tab" aria-selected="false" aria-controls="tab-log" id="t-log">Activity log</button>
+  </div>
+
+  <div role="tabpanel" id="tab-bookings" aria-labelledby="t-bookings">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Booking</th><th>Bay</th><th>Plate</th><th>Name</th><th>Phone</th><th>Window</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead>
+      <tbody id="bookings"></tbody>
+    </table></div>
+    <p class="btn-row" style="margin-top:1rem"><a class="btn secondary small" data-export="bookings">Export bookings (CSV)</a></p>
+  </div>
+
+  <div role="tabpanel" id="tab-tickets" aria-labelledby="t-tickets" hidden>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Ticket</th><th>Source</th><th>Plate</th><th>Vehicle</th><th>Valid until</th><th class="num">Rate</th><th class="num">Total</th><th></th></tr></thead>
+      <tbody id="tickets"></tbody>
+    </table></div>
+    <p class="btn-row" style="margin-top:1rem"><a class="btn secondary small" data-export="receipts">Export tickets (CSV)</a></p>
+  </div>
+
+  <div role="tabpanel" id="tab-violations" aria-labelledby="t-violations" hidden>
+    <p class="muted small">Speeding is judged by a fuzzy classifier that weighs how far over the limit a car was against how reliable the measurement is. Only certified readings become violations.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Time</th><th>Type</th><th>Camera</th><th>Plate</th><th class="num">Speed</th><th>Severity</th><th class="num">Confidence</th><th class="num">Fine</th></tr></thead>
+      <tbody id="violations"></tbody>
+    </table></div>
+    <p class="btn-row" style="margin-top:1rem"><a class="btn secondary small" data-export="violations">Export violations (CSV)</a></p>
+  </div>
+
+  <div role="tabpanel" id="tab-bays" aria-labelledby="t-bays" hidden>
+    <p class="muted small">Select a bay to close it for maintenance or reopen it. Closed bays cannot be booked.</p>
+    <div class="bay-grid" id="bay-grid"></div>
+  </div>
+
+  <div role="tabpanel" id="tab-pricing" aria-labelledby="t-pricing" hidden>
+    <div class="grid-even">
+      <div class="panel">
+        <h2 style="margin-bottom:.5rem">Weather input</h2>
+        <p class="small muted">The ANFIS pricing model raises prices in bad weather, when more people drive. Set the current condition.</p>
+        <div class="segmented" role="radiogroup" aria-label="Weather" id="weather">
+          {% for w in ['clear', 'overcast', 'rain', 'storm'] %}<label><input type="radio" name="weather" value="{{ w }}"><span>{{ w|capitalize }}</span></label>{% endfor %}
+        </div>
+        <p id="weather-quote" style="margin-top:1rem"></p>
+      </div>
+      <div class="panel">
+        <h2 style="margin-bottom:.5rem">Re-tune the allocator</h2>
+        <p class="small muted">Runs particle swarm optimisation over the fuzzy allocator's membership boundaries on 40 fresh simulated lot states, minimising driver regret, then loads the result. Takes a few seconds.</p>
+        <button class="btn" id="retune" type="button">Run PSO tuning</button>
+        <div id="retune-out" style="margin-top:1rem"></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:1.5rem">
+      <h2 style="margin-bottom:.5rem">Demo data</h2>
+      <p class="small muted">Removes all bookings, tickets, violations and logs and reopens every bay.</p>
+      <button class="btn danger" id="reset" type="button">Reset demo data</button>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="tab-log" aria-labelledby="t-log" hidden>
+    <ul class="events log" id="log"></ul>
+    <p class="btn-row" style="margin-top:1rem"><a class="btn secondary small" data-export="logs">Export log (CSV)</a></p>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  let token = sessionStorage.getItem("pv-admin-token") || "";
+  const call = (url, opts = {}) => PV.api(url, { ...opts, token }).catch((e) => {
+    if (e.status === 401) { signOut(); }
+    throw e;
+  });
+
+  function signOut() {
+    token = "";
+    sessionStorage.removeItem("pv-admin-token");
+    $("admin-view").hidden = true;
+    $("login-view").hidden = false;
+  }
+
+  $("login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("login-error").textContent = "";
+    try {
+      const r = await PV.api("/api/auth/login", { method: "POST", body: { username: $("u").value, password: $("p").value } });
+      token = r.token;
+      sessionStorage.setItem("pv-admin-token", token);
+      sessionStorage.setItem("pv-admin-user", r.username);
+      start();
+    } catch (err) { $("login-error").textContent = err.message; }
+  });
+  $("logout").addEventListener("click", signOut);
+
+  // tabs
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  tabs.forEach((t) => t.addEventListener("click", () => {
+    tabs.forEach((x) => { x.setAttribute("aria-selected", x === t); $(x.getAttribute("aria-controls")).hidden = x !== t; });
+    loaders[t.id.slice(2)] && loaders[t.id.slice(2)]();
+  }));
+
+  const statusBadge = { confirmed: "free", awaiting_payment: "reserved", cancelled: "closed", failed: "taken" };
+  const loaders = {
+    async bookings() {
+      const rows = await call("/api/admin/bookings?limit=200");
+      $("bookings").innerHTML = rows.length ? rows.map((b) => `<tr>
+        <td>${PV.esc(b.booking_ref)}</td><td>${b.bay}</td><td>${PV.plateHTML(b.plate)}</td><td>${PV.esc(b.customer_name || "–")}</td>
+        <td>${PV.esc(b.phone || "–")}</td><td>${PV.dateTime(b.start_time)} to ${PV.time(b.end_time)}</td>
+        <td class="num">${PV.rupees(b.amount, 2)}</td><td><span class="badge ${statusBadge[b.status] || ""}">${PV.esc(b.status.replace("_", " "))}</span></td>
+        <td>${b.status === "confirmed" ? `<button class="btn danger small" data-cancel="${b.booking_ref}">Cancel</button>` : ""}</td></tr>`).join("")
+        : `<tr><td colspan="9" class="empty">No bookings yet. They appear here as soon as someone books on the <a href="/book">booking page</a>.</td></tr>`;
+      document.querySelectorAll("[data-cancel]").forEach((btn) => btn.addEventListener("click", async () => {
+        if (!confirm(`Cancel booking ${btn.dataset.cancel}? The bay becomes free again.`)) return;
+        await call(`/api/admin/bookings/${btn.dataset.cancel}/cancel`, { method: "POST", body: {} });
+        PV.toast(`Booking ${btn.dataset.cancel} cancelled`);
+        loaders.bookings(); kpis();
+      }));
+    },
+    async tickets() {
+      const rows = await call("/api/admin/receipts?limit=200");
+      $("tickets").innerHTML = rows.length ? rows.map((r) => `<tr>
+        <td>${PV.esc(r.receipt_id)}</td><td>${r.source === "booking" ? "Online, bay " + r.bay : "Gate desk"}</td><td>${PV.plateHTML(r.plate)}</td>
+        <td>${PV.vehicleLabel[r.vehicle_type] || r.vehicle_type}</td><td>${PV.dateTime(r.exit_time)}</td>
+        <td class="num">${PV.rupees(r.rate, 2)}</td><td class="num">${PV.rupees(r.total, 2)}</td>
+        <td><a href="/api/receipts/${r.receipt_id}.pdf" target="_blank" rel="noopener">PDF</a></td></tr>`).join("")
+        : `<tr><td colspan="8" class="empty">No tickets yet. Issue one at the <a href="/gate">gate desk</a>.</td></tr>`;
+    },
+    async violations() {
+      const rows = await call("/api/admin/violations?limit=200");
+      $("violations").innerHTML = rows.length ? rows.map((v) => `<tr>
+        <td>${PV.dateTime(v.timestamp)}</td><td>${v.kind === "overstay" ? "Overstay" : "Speeding"}</td><td>${PV.esc(v.camera_id)}</td>
+        <td>${PV.plateHTML(v.plate)}</td><td class="num">${v.speed != null ? v.speed.toFixed(1) + " km/h" : "–"}</td>
+        <td>${PV.esc(v.severity || v.message || "–")}</td><td class="num">${v.confidence != null ? Math.round(v.confidence * 100) + "%" : "–"}</td>
+        <td class="num">${PV.rupees(v.fine_amount)}</td></tr>`).join("")
+        : `<tr><td colspan="8" class="empty">No violations recorded. The recorded lane clip has slow traffic, so only readings well over ${PV.speedLimit} km/h would be certified.</td></tr>`;
+    },
+    async bays() {
+      const slots = await call("/api/admin/slots");
+      const word = { available: "free", occupied: "occupied", reserved: "reserved", maintenance: "closed" };
+      const cls = { available: "", occupied: "taken", reserved: "reserved", maintenance: "closed" };
+      $("bay-grid").innerHTML = slots.map((s) => `<button type="button" class="${cls[s.effective_status]}" data-id="${s.id}" data-closed="${!!s.maintenance}" aria-label="Bay ${s.slot_index + 1}, ${word[s.effective_status]}. ${s.maintenance ? "Reopen" : "Close"}.">
+        ${s.slot_index + 1}<small>${word[s.effective_status]}</small></button>`).join("");
+      $("bay-grid").querySelectorAll("button").forEach((b) => b.addEventListener("click", async () => {
+        const closing = b.dataset.closed !== "true";
+        await call(`/api/admin/slots/${b.dataset.id}/maintenance`, { method: "POST", body: { maintenance: closing } });
+        PV.toast(closing ? "Bay closed for maintenance" : "Bay reopened");
+        loaders.bays();
+      }));
+    },
+    async pricing() {
+      const o = await call("/api/admin/overview");
+      document.querySelectorAll('input[name="weather"]').forEach((r) => (r.checked = r.value === o.weather));
+      showQuote(await PV.api("/api/pricing/quote?vehicle_type=car&hours=1"));
+    },
+    async log() {
+      const rows = await call("/api/admin/logs?limit=200");
+      $("log").innerHTML = rows.length ? rows.map((l) => `<li><span class="muted">${PV.dateTime(l.timestamp)}</span><span class="badge ${l.level === "error" ? "taken" : l.level === "warning" ? "reserved" : ""}">${PV.esc(l.camera_id)}</span><span>${PV.esc(l.message)}</span></li>`).join("")
+        : '<li class="empty">Nothing logged yet.</li>';
+    },
+  };
+
+  function showQuote(q) {
+    $("weather-quote").innerHTML = `A car now pays <strong>${PV.rupees(q.effective_hourly_rate, 2)}</strong> per hour (${q.pricing_multiplier.toFixed(2)}× the base rate).`;
+  }
+  document.querySelectorAll('input[name="weather"]').forEach((r) => r.addEventListener("change", async () => {
+    const res = await call("/api/admin/weather", { method: "POST", body: { weather: r.value } });
+    showQuote(res.quote);
+  }));
+
+  $("retune").addEventListener("click", async () => {
+    const btn = $("retune");
+    btn.disabled = true; btn.textContent = "Tuning…";
+    try {
+      const r = await call("/api/admin/retune", { method: "POST", body: {} });
+      $("retune-out").innerHTML = `<p>Done in ${r.elapsed_sec} s. Average regret ${r.baseline_loss} s with the hand-set boundaries, ${r.best_loss} s after tuning. The new boundaries are live.</p>` +
+        (r.convergence_curve ? PV.sparkline(r.convergence_curve, { h: 60 }) : "");
+    } catch (e) { $("retune-out").textContent = e.message; }
+    btn.disabled = false; btn.textContent = "Run PSO tuning";
+  });
+
+  $("reset").addEventListener("click", async () => {
+    if (!confirm("Delete all bookings, tickets, violations and logs?")) return;
+    await call("/api/admin/reset", { method: "POST", body: {} });
+    PV.toast("Demo data reset");
+    kpis(); loaders.bookings();
+  });
+
+  document.querySelectorAll("[data-export]").forEach((a) => a.addEventListener("click", async (e) => {
+    e.preventDefault();
+    const res = await fetch(`/api/admin/export/${a.dataset.export}.csv`, { headers: { Authorization: "Bearer " + token } });
+    if (!res.ok) { PV.toast("Export failed. Sign in again."); return; }
+    const url = URL.createObjectURL(await res.blob());
+    Object.assign(document.createElement("a"), { href: url, download: `parkvision-${a.dataset.export}.csv` }).click();
+    URL.revokeObjectURL(url);
+  }));
+
+  async function kpis() {
+    const o = await call("/api/admin/overview");
+    $("k-free").textContent = o.occupancy.available;
+    $("k-occ").textContent = Math.round(o.occupancy.occupancy_pct) + "%";
+    $("k-book").textContent = o.bookings_confirmed;
+    $("k-tix").textContent = o.receipts;
+    $("k-rev").textContent = PV.rupees(o.revenue);
+    $("k-vio").textContent = o.violations;
+  }
+
+  async function start() {
+    $("login-view").hidden = true;
+    $("admin-view").hidden = false;
+    $("who").textContent = `Signed in as ${sessionStorage.getItem("pv-admin-user") || "admin"}`;
+    try { await kpis(); await loaders.bookings(); } catch (e) { if (e.status !== 401) PV.toast(e.message); }
+  }
+
+  if (token) start(); else signOut();
+  if (PV.socket) PV.socket.on("booking", () => token && kpis().catch(() => {}));
+})();
+</script>
+{% endblock %}

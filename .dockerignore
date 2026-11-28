@@ -1,0 +1,12 @@
+.git
+.github
+__pycache__
+*.pyc
+tmp
+videos
+models
+tests
+tools
+carParkImg.png
+docs
+.env

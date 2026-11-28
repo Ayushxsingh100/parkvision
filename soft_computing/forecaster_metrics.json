@@ -1,0 +1,8 @@
+{
+  "trained_on": "synthetic hourly occupancy, 12 weeks train / 4 weeks test",
+  "window_hours": 6,
+  "test_mae_pct_points": 2.81,
+  "baseline_persistence_mae": 8.02,
+  "baseline_seasonal_mae": 4.55,
+  "numpy_vs_torch_max_abs_diff": 6.95e-08
+}

@@ -1,0 +1,72 @@
+{
+  "distance": {
+    "near": [
+      0,
+      0,
+      3.6,
+      6.1
+    ],
+    "medium": [
+      4.2,
+      12.5,
+      20.5,
+      30.9
+    ],
+    "far": [
+      20.9,
+      32.9,
+      60,
+      60
+    ]
+  },
+  "congestion": {
+    "light": [
+      0,
+      0,
+      0.24,
+      0.39
+    ],
+    "moderate": [
+      0.32,
+      0.57,
+      0.67,
+      0.95
+    ],
+    "heavy": [
+      0.8,
+      0.95,
+      1,
+      1
+    ]
+  },
+  "accessibility": {
+    "constrained": [
+      0,
+      0,
+      17.5,
+      25.0
+    ],
+    "standard": [
+      20.0,
+      39.9,
+      51.9,
+      71.7
+    ],
+    "spacious": [
+      60.7,
+      71.7,
+      100,
+      100
+    ]
+  },
+  "ga_weights": {
+    "w1_suitability": 2.0,
+    "w2_distance": 0.7
+  },
+  "_tuning": {
+    "best_loss": 1.085,
+    "baseline_loss": 4.346,
+    "loss_meaning": "mean extra seconds a driver loses versus the truly best free bay",
+    "scenarios": 120
+  }
+}

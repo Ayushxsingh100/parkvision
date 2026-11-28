@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+{% block title %}How it works{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>How ParkVision works</h1>
+    <p>Two cameras feed computer vision. Soft computing turns what they see into decisions: which bay to suggest, what to charge, how to drive there, and how busy the lot will be. Each section below runs the real code.</p>
+  </div>
+</div>
+
+<section class="chapter" aria-labelledby="h-bays">
+  <div>
+    <p class="kicker">Computer vision</p>
+    <h2 id="h-bays">Is this bay free?</h2>
+    <p>The overhead camera sees 69 bays. Each bay is a rectangle calibrated once on a reference image. For every frame:</p>
+    <ul>
+      <li>Convert to grey, blur slightly, apply adaptive thresholding. Cars produce many edges (windows, roof lines, shadows); empty asphalt very few.</li>
+      <li>Median-filter and dilate, then count the white pixels inside each bay rectangle.</li>
+      <li>If more than 17% of the bay is edge pixels, the bay is occupied.</li>
+      <li>A bay only changes state after 3 frames in a row agree. This hysteresis stops people walking past or shadows from flickering the map.</li>
+    </ul>
+    <p class="formula">occupied = count_nonzero(edges in bay) ≥ 0.17 × 104 × 44 px</p>
+    <p class="small muted">On the reference frame every one of the 69 bays is classified correctly: the empty bays score at most 0.10, the occupied ones at least 0.20.</p>
+  </div>
+  <figure class="camera"><img src="/static/demo/cam2.jpg" alt="Overhead camera frame with free bays tinted green and occupied bays outlined red" loading="lazy"><figcaption><span>Free bays are tinted green, occupied bays outlined red.</span></figcaption></figure>
+</section>
+
+<section class="chapter" aria-labelledby="h-speed">
+  <div>
+    <p class="kicker">Computer vision + fuzzy logic</p>
+    <h2 id="h-speed">How fast was that car?</h2>
+    <p><strong>YOLOv8</strong> finds vehicles in each frame and <strong>DeepSORT</strong> (a Kalman filter plus appearance matching) gives each one a stable ID. Speed is measured two ways:</p>
+    <ul>
+      <li><strong>Two lines.</strong> Record the video time when the car's centre crosses line A and line B (interpolated between frames). The lines are 2.46 m apart.</li>
+      <li><strong>Calibrated displacement.</strong> The lane camera looks straight down, so 58 px is 1 m everywhere. When a track ends without crossing both lines, distance travelled ÷ time tracked is used instead.</li>
+    </ul>
+    <p class="formula">speed (km/h) = distance (m) ÷ (t<sub>B</sub> − t<sub>A</sub>) × 3.6</p>
+    <p>A <strong>Mamdani fuzzy classifier</strong> then decides what a reading means. It weighs how far over the limit the car was against how reliable the measurement is, so a car 0.5 km/h over on a shaky track is not fined.</p>
+  </div>
+  <div class="panel">
+    <h3 style="margin-bottom:.75rem">Try the classifier</h3>
+    <div class="field">
+      <label for="spd">Measured speed: <span id="spd-v"></span> km/h <span class="muted">(limit {{ speed_limit|int }})</span></label>
+      <input type="range" id="spd" min="0" max="45" step="0.5" value="16">
+    </div>
+    <div class="field">
+      <label for="conf">Measurement confidence: <span id="conf-v"></span>%</label>
+      <input type="range" id="conf" min="0" max="100" step="5" value="90">
+    </div>
+    <div id="verdict" aria-live="polite"></div>
+  </div>
+</section>
+
+<section class="chapter" aria-labelledby="h-fuzzy">
+  <div>
+    <p class="kicker">Fuzzy logic (Mamdani)</p>
+    <h2 id="h-fuzzy">Which free bay suits you best?</h2>
+    <p>Each free bay gets three inputs from the lot geometry and the live camera state:</p>
+    <ul>
+      <li><strong>Walking distance</strong> to the pedestrian gate, in metres.</li>
+      <li><strong>Aisle congestion</strong>: the share of occupied bays along the aisle the bay opens onto.</li>
+      <li><strong>Room to manoeuvre</strong>: whether the neighbouring bays are free.</li>
+    </ul>
+    <p>Trapezoidal membership functions turn each input into degrees of <em>near, medium, far</em>, <em>light, moderate, heavy</em> and so on. Twelve if-then rules combine them (for example: <em>if the bay is tight and the vehicle is large, suitability is poor</em>). Min for AND, max for aggregation and centroid defuzzification give a score from 0 to 100.</p>
+    <p><strong>Tuned with PSO.</strong> Where exactly does "near" end? A particle swarm searched the membership boundaries to minimise driver regret: in random lot states, the extra seconds a driver loses by taking the fuzzy pick instead of the truly fastest bay, using a walking, aisle-crawl and manoeuvring time model.</p>
+    <p class="small" id="fz-tuning"></p>
+  </div>
+  <div class="panel">
+    <div class="panel-title"><h3>Top bays right now</h3>
+      <div class="segmented" role="radiogroup" aria-label="Vehicle" style="max-width:300px">
+        <label><input type="radio" name="fz-vt" value="car" checked><span>Car</span></label>
+        <label><input type="radio" name="fz-vt" value="bike"><span>Bike</span></label>
+        <label><input type="radio" name="fz-vt" value="truck"><span>Truck</span></label>
+      </div>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Bay</th><th class="num">Walk</th><th class="num">Aisle busy</th><th class="num">Room</th><th class="num">Score</th></tr></thead>
+      <tbody id="fz"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="chapter" aria-labelledby="h-ga">
+  <div>
+    <p class="kicker">Genetic algorithm</p>
+    <h2 id="h-ga">Five vehicles arrive at once</h2>
+    <p>Giving each vehicle its favourite bay in arrival order can leave the last one with a bad bay. The genetic algorithm assigns everyone together.</p>
+    <ul>
+      <li>A chromosome is a list of distinct bays, one per vehicle.</li>
+      <li>Fitness = Σ (w₁ × fuzzy suitability − w₂ × walking distance).</li>
+      <li>Tournament selection, order crossover (keeps bays unique), swap mutation, elitism; 50 individuals for 40 generations.</li>
+    </ul>
+    <p class="small muted">The greedy baseline lets each vehicle, in arrival order, take its best remaining bay. When all vehicles are the same type the two tie; with mixed sizes the GA can do better.</p>
+  </div>
+  <div class="panel">
+    <h3 style="margin-bottom:.5rem">Arriving: truck, car, bike, truck, car</h3>
+    <button class="btn" id="ga-run" type="button">Run the genetic algorithm</button>
+    <div id="ga-out" style="margin-top:1rem"></div>
+  </div>
+</section>
+
+<section class="chapter" aria-labelledby="h-anfis">
+  <div>
+    <p class="kicker">Neuro-fuzzy pricing (TSK / ANFIS structure)</p>
+    <h2 id="h-anfis">What should a bay cost now?</h2>
+    <p>Four inputs: occupancy, bookings in the last 30 minutes, hour of day and weather. Gaussian membership functions feed 8 rules. Each rule's output is a linear function of the inputs (Takagi-Sugeno-Kang), and the final price multiplier is the weighted average, kept between 0.70× and 2.50×.</p>
+    <p class="formula">multiplier = Σ w̄<sub>i</sub> · (p<sub>i</sub>·x + q<sub>i</sub>),&nbsp; w̄<sub>i</sub> = w<sub>i</sub> ÷ Σ w</p>
+    <p class="small muted">Honest note: the network has the five-layer ANFIS structure and a gradient update method, but its parameters are hand-set. There is no real pricing history to train them on yet.</p>
+  </div>
+  <div class="panel">
+    <div class="panel-title"><h3>Rule strengths right now</h3>
+      <select id="anfis-weather" aria-label="Weather" style="width:auto">
+        <option value="clear">Clear</option><option value="overcast">Overcast</option><option value="rain">Rain</option><option value="storm">Storm</option>
+      </select>
+    </div>
+    <div class="bars" id="anfis"></div>
+    <p id="anfis-out" style="margin-top:.9rem"></p>
+  </div>
+</section>
+
+<section class="chapter" aria-labelledby="h-pso">
+  <div>
+    <p class="kicker">Particle swarm optimisation</p>
+    <h2 id="h-pso">The best way to your bay</h2>
+    <p>Each particle is a candidate route: four waypoints between the entry and the bay. 30 particles fly for 60 iterations, pulled towards their own best route and the swarm's best (inertia 0.9 falling to 0.4, c₁ = c₂ = 1.5).</p>
+    <p class="formula">cost = length + 25 × off-road + 0.6 × congestion + 40 × sharp turns</p>
+    <p>The cost is checked every 6 px along the whole route, so a route that cuts through parked cars is heavily penalised. Busy aisles cost more than empty ones.</p>
+  </div>
+  <div class="panel">
+    <div class="panel-title"><h3>Route to bay</h3>
+      <select id="pso-bay" aria-label="Bay" style="width:auto"></select>
+    </div>
+    <figure class="lot-figure" id="pso-map"></figure>
+    <p id="pso-out" class="small" style="margin-top:.75rem"></p>
+    <div id="pso-curve"></div>
+  </div>
+</section>
+
+<section class="chapter" aria-labelledby="h-lstm">
+  <div>
+    <p class="kicker">Recurrent neural network</p>
+    <h2 id="h-lstm">How busy will it get?</h2>
+    <p>A 2-layer LSTM (32 hidden units) reads the last 6 hours: time of day and weekday as sine and cosine, a weekend flag, occupancy and its change. It predicts the next hour, then feeds its own prediction back in to cover 24 hours.</p>
+    <p>It is trained offline in PyTorch on 12 weeks of synthetic hourly occupancy (weekday and weekend demand patterns with daily variation, noise and event spikes) and tested on 4 held-out weeks. The server runs the same network in NumPy.</p>
+    <div class="table-wrap"><table style="max-width:420px">
+      <thead><tr><th>Next-hour forecast, held-out weeks</th><th class="num">Mean error</th></tr></thead>
+      <tbody id="lstm-metrics"></tbody>
+    </table></div>
+  </div>
+  <div class="panel">
+    <h3 style="margin-bottom:.5rem">Next 24 hours from now</h3>
+    <div class="chart" id="lstm-chart"></div>
+    <p id="lstm-advice" class="small" style="margin-top:.6rem"></p>
+  </div>
+</section>
+
+<section class="chapter" aria-labelledby="h-arch">
+  <div>
+    <p class="kicker">System design</p>
+    <h2 id="h-arch">Demo mode and live mode</h2>
+    <p><strong>Live mode</strong> runs YOLOv8, DeepSORT and pixel counting on the camera streams inside the server. It needs about 1.5 GB of memory and a fast CPU or a GPU.</p>
+    <p><strong>Demo mode</strong>, used for this website, runs the identical pipeline once, offline, on recorded clips. It saves the annotated videos and a timeline of what was detected. The server replays that timeline in step with the videos. Everything after the cameras, including bookings, pricing, recommendations, routing and forecasts, runs live.</p>
+  </div>
+  <div class="panel">
+    <ol class="steps" style="margin-top:.25rem">
+      <li><h3>Cameras</h3><p class="small muted">Recorded clips (demo) or RTSP streams (live).</p></li>
+      <li><h3>Vision pipeline</h3><p class="small muted">YOLOv8 + DeepSORT + speed lines; pixel counting with hysteresis.</p></li>
+      <li><h3>Flask + Socket.IO server</h3><p class="small muted">Bay states and speed readings are pushed to every open page instantly.</p></li>
+      <li><h3>Decisions</h3><p class="small muted">Fuzzy recommendation, GA allocation, ANFIS price, PSO route, LSTM forecast, fuzzy violation check.</p></li>
+      <li><h3>People</h3><p class="small muted">Drivers book and get a QR ticket; operators manage bays and review violations.</p></li>
+    </ol>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id);
+
+  // Speed classifier
+  async function verdict() {
+    $("spd-v").textContent = $("spd").value;
+    $("conf-v").textContent = $("conf").value;
+    const v = await PV.api(`/api/violations/evaluate?speed=${$("spd").value}&confidence=${$("conf").value / 100}`);
+    const fined = v.is_certified_citation;
+    $("verdict").innerHTML = `<p style="margin:.25rem 0"><span class="badge ${fined ? "taken" : v.severity_label === "Safe" ? "free" : "reserved"}">${PV.esc(v.severity_label)}</span>
+      ${fined ? `Fine ${PV.rupees(v.fine_amount)}` : "No fine"}</p><p class="small muted">${PV.esc(v.advisory_message)} Severity index ${v.severity_index}/100.</p>`;
+  }
+  let t;
+  ["spd", "conf"].forEach((id) => $(id).addEventListener("input", () => { clearTimeout(t); t = setTimeout(verdict, 120); }));
+  verdict();
+
+  // Fuzzy ranking
+  async function fuzzy() {
+    const vt = document.querySelector('input[name="fz-vt"]:checked').value;
+    const r = await PV.api(`/api/slots/recommend?vehicle_type=${vt}`);
+    $("fz").innerHTML = r.ranked.slice(0, 6).map((b) => `<tr><td><strong>${b.bay}</strong></td><td class="num">${b.walking_distance_m} m</td>
+      <td class="num">${Math.round(b.aisle_congestion * 100)}%</td><td class="num">${b.accessibility >= 90 ? "Spacious" : b.accessibility >= 60 ? "Standard" : "Tight"}</td>
+      <td class="num"><strong>${Math.round(b.score)}</strong></td></tr>`).join("") || '<tr><td colspan="5" class="empty">No free bays right now.</td></tr>';
+  }
+  document.querySelectorAll('input[name="fz-vt"]').forEach((r) => r.addEventListener("change", fuzzy));
+  fuzzy();
+  PV.api("/api/ai/metrics").then((m) => {
+    const t = m.fuzzy_tuning;
+    if (t && t.test_regret_tuned_s != null) {
+      $("fz-tuning").innerHTML = `On 120 held-out lot states, average regret fell from <strong>${t.test_regret_default_s} s</strong> with hand-set boundaries to <strong>${t.test_regret_tuned_s} s</strong> after tuning (training lots: ${t.train_regret_default_s} s to ${t.train_regret_tuned_s} s).`;
+    }
+  }).catch(() => {});
+
+  // GA
+  $("ga-run").addEventListener("click", async () => {
+    const vehicles = [["T1", "truck"], ["C1", "car"], ["B1", "bike"], ["T2", "truck"], ["C2", "car"]].map(([id, type]) => ({ id, type }));
+    $("ga-run").disabled = true;
+    try {
+      const r = await PV.api("/api/allocate/batch", { method: "POST", body: { vehicles } });
+      const label = { T: "Truck", C: "Car", B: "Bike" };
+      const rows = r.allocations.map((a, i) => `<tr><td>${label[a.vehicle_id[0]]} ${a.vehicle_id.slice(1)}</td><td class="num">${a.bay}</td><td class="num">${r.greedy_allocations[i] ? r.greedy_allocations[i].bay : "–"}</td><td class="num">${Math.round(a.suitability_score)}</td></tr>`).join("");
+      const better = r.total_fitness - r.greedy_fitness;
+      $("ga-out").innerHTML = `<div class="table-wrap"><table><thead><tr><th>Vehicle</th><th class="num">GA bay</th><th class="num">Greedy bay</th><th class="num">Suitability</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <p style="margin-top:.75rem">Total fitness: GA <strong>${r.total_fitness.toFixed(1)}</strong>, greedy ${r.greedy_fitness.toFixed(1)}
+        (${better > 0.05 ? `GA better by ${better.toFixed(1)}` : "a tie"}). ${r.generations} generations in ${r.elapsed_ms} ms.</p>
+        <p class="small muted">Best fitness per generation:</p>${PV.sparkline(r.convergence_history, { h: 60 })}`;
+    } catch (e) { $("ga-out").textContent = e.message; }
+    $("ga-run").disabled = false;
+  });
+
+  // ANFIS
+  async function anfis() {
+    const q = await PV.api(`/api/pricing/quote?vehicle_type=car&hours=1&weather=${$("anfis-weather").value}`);
+    const t = q.anfis_telemetry;
+    const top = t.firing_strengths.indexOf(Math.max(...t.firing_strengths));
+    $("anfis").innerHTML = t.rule_names.map((n, i) => `<div class="bar-row ${i === top ? "top" : ""}"><span>${PV.esc(n)}</span>
+      <span class="bar-track"><span class="bar-fill" style="display:block;width:${(t.firing_strengths[i] * 100).toFixed(1)}%"></span></span>
+      <span class="num">${Math.round(t.firing_strengths[i] * 100)}%</span></div>`).join("");
+    $("anfis-out").innerHTML = `Inputs: ${Math.round(t.inputs.occupancy_pct)}% full, ${t.inputs.demand_momentum} recent bookings, ${t.inputs.hour}:00, weather factor ${t.inputs.weather_factor}.
+      Multiplier <strong>${t.final_multiplier.toFixed(2)}×</strong>, so a car pays <strong>${PV.rupees(q.effective_hourly_rate, 2)}</strong> per hour.`;
+  }
+  $("anfis-weather").addEventListener("change", anfis);
+  anfis();
+
+  // PSO
+  const slotsData = await PV.api("/api/slots");
+  const psoMap = new LotMap($("pso-map"), { label: "Lot A with the planned route" });
+  psoMap.render(slotsData.slots);
+  $("pso-bay").innerHTML = slotsData.slots.map((s) => `<option value="${s.bay}" ${s.bay === 60 ? "selected" : ""}>Bay ${s.bay}</option>`).join("");
+  async function pso() {
+    const r = await PV.api(`/api/route?bay=${$("pso-bay").value}`);
+    psoMap.drawRoute(r);
+    $("pso-out").textContent = `${r.distance_m} m, about ${r.drive_time_s} s at 10 km/h, via ${r.aisle.replace("_", " ")}. Final cost ${r.cost}; ${r.off_road_samples} off-road samples.`;
+    $("pso-curve").innerHTML = `<p class="small muted" style="margin:.5rem 0 .25rem">Best cost per iteration:</p>${PV.sparkline(r.convergence, { h: 60 })}`;
+  }
+  $("pso-bay").addEventListener("change", pso);
+  pso();
+
+  // LSTM
+  const f = await PV.api("/api/forecast");
+  PV.forecastChart($("lstm-chart"), f.hourly_projections, { height: 200 });
+  $("lstm-advice").textContent = f.advice;
+  const m = f.model_metrics || {};
+  $("lstm-metrics").innerHTML = [
+    ["LSTM", m.test_mae_pct_points], ["Seasonal baseline (typical value for that hour)", m.baseline_seasonal_mae],
+    ["Persistence baseline (same as this hour)", m.baseline_persistence_mae],
+  ].map(([k, v], i) => `<tr><td>${i ? k : "<strong>" + k + "</strong>"}</td><td class="num">${v != null ? (i ? v : "<strong>" + v + "</strong>") + " pts" : "–"}</td></tr>`).join("");
+})().catch((e) => PV.toast(e.message));
+</script>
+{% endblock %}

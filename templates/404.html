@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Server error' if server_error else 'Page not found' }}{% endblock %}
+{% block content %}
+<div style="max-width:560px;margin:2rem auto;text-align:center">
+  <span class="limit-sign" style="width:96px;height:96px;font-size:1.6rem;border-width:10px;margin:0 auto 1.25rem" aria-hidden="true">{{ '500' if server_error else '404' }}</span>
+  <h1 style="font-size:2rem">{{ 'Something went wrong on our side' if server_error else 'No entry here' }}</h1>
+  <p style="margin:1rem auto">{{ 'Try again in a moment.' if server_error else 'This page does not exist. It may have moved, or the link has a typo.' }}</p>
+  <p><a class="btn" href="/">Go to the overview</a></p>
+</div>
+{% endblock %}

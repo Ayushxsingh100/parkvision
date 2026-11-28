@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.env
+.pytest_cache/
+.idea/
+.vscode/
+.DS_Store
+
+# runtime data (bookings, tickets, logs)
+tmp/
+
+# large model weights are downloaded automatically by Ultralytics
+models/*.pt
+runs/
+*.tmp

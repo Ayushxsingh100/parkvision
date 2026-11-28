@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Lot A right now{% endblock %}
+{% block content %}
+<section class="grid-2" aria-labelledby="lot-heading">
+  <div>
+    <div class="page-head">
+      <div>
+        <h1 id="lot-heading" class="visually-hidden">Lot A right now</h1>
+        <div class="free-count" aria-live="polite">
+          <span class="n" id="free-n">–</span>
+          <span class="of">bays free <span>of <span id="total-n">–</span> in Lot A</span></span>
+        </div>
+      </div>
+      <div class="tariff-board" aria-label="Current tariff">
+        <div class="cell"><span class="label">Car, per hour</span><span class="value" id="price-now">–</span></div>
+        <div class="cell"><span class="label">Demand</span><span class="value" id="price-mult">–</span></div>
+      </div>
+    </div>
+
+    <figure class="lot-figure" id="lot"></figure>
+    <div class="lot-legend" aria-hidden="true">
+      <span><i class="swatch free"></i>Free</span>
+      <span><i class="swatch taken"></i>Occupied</span>
+      <span><i class="swatch reserved"></i>Reserved</span>
+      <span><i class="swatch closed"></i>Closed</span>
+    </div>
+    <dl class="stat-strip">
+      <div><dt>Occupied</dt><dd id="occ-n">–</dd></div>
+      <div><dt>Reserved online</dt><dd id="res-n">–</dd></div>
+      <div><dt>Lot full</dt><dd id="occ-pct">–</dd></div>
+      <div><dt>Busiest in next 24 h</dt><dd id="peak">–</dd></div>
+    </dl>
+    <p class="btn-row" style="margin-top:1.25rem"><a class="btn" href="/book">Book a bay</a> <a class="btn secondary" href="/how-it-works">See how it works</a></p>
+  </div>
+
+  <aside aria-label="Cameras">
+    <div id="cameras"></div>
+    {% if mode == 'demo' %}
+    <p class="small muted" style="margin-top:.9rem">These are recorded clips. The detection boxes and bay colours were produced by the system's own YOLOv8, DeepSORT and pixel-counting pipeline, then replayed here in step with the map.</p>
+    {% endif %}
+  </aside>
+</section>
+
+<section class="grid-even" style="margin-top:2.5rem">
+  <div class="panel">
+    <div class="panel-title">
+      <div><h2>Next 24 hours</h2><p id="forecast-model">LSTM forecast from the current occupancy</p></div>
+    </div>
+    <div class="chart" id="forecast"></div>
+    <p id="advice" style="margin-top:.75rem"></p>
+  </div>
+  <div class="panel">
+    <div class="panel-title">
+      <div><h2>Entry lane speeds</h2><p>Measured by the lane camera. Plates cannot be read from straight overhead, so readings are anonymous.</p></div>
+      <span class="limit-sign" aria-label="Speed limit {{ speed_limit|int }} km/h">{{ speed_limit|int }}</span>
+    </div>
+    <ul class="events" id="speeds"><li class="empty">Waiting for the next car to pass.</li></ul>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async function () {
+  const map = new LotMap(document.getElementById("lot"), { label: "Lot A, live bay map" });
+
+  function setSummary(s) {
+    document.getElementById("free-n").textContent = s.available;
+    document.getElementById("total-n").textContent = s.total;
+    document.getElementById("occ-n").textContent = s.occupied;
+    document.getElementById("res-n").textContent = s.reserved;
+    document.getElementById("occ-pct").textContent = Math.round(s.occupancy_pct) + "%";
+  }
+
+  async function loadSlots() {
+    const data = await PV.api("/api/slots");
+    map.update(data.slots);
+    setSummary(data.summary);
+  }
+
+  async function loadStatus() {
+    const st = await PV.api("/api/status");
+    document.getElementById("price-now").textContent = PV.rupees(st.price_now.car_per_hour);
+    document.getElementById("price-mult").textContent = st.price_now.multiplier.toFixed(2) + "×";
+    return st;
+  }
+
+  async function loadForecast() {
+    const f = await PV.api("/api/forecast");
+    PV.forecastChart(document.getElementById("forecast"), f.hourly_projections);
+    document.getElementById("advice").textContent = f.advice;
+    document.getElementById("peak").textContent = `${f.peak_hour}, ${Math.round(f.peak_occupancy_pct)}%`;
+  }
+
+  const speedList = document.getElementById("speeds");
+  function speedItem(e) {
+    const over = e.speed > PV.speedLimit;
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="speed-chip ${over ? "over" : ""}">${e.speed.toFixed(0)}<small> km/h</small></span>
+      <span>${PV.esc(PV.speedVerdict(e))}${e.plate ? "<br>" + PV.plateHTML(e.plate) : ""}</span>
+      <span class="small muted">${PV.time(e.timestamp)}</span>`;
+    return li;
+  }
+  function addSpeed(e) {
+    if (speedList.querySelector(".empty")) speedList.innerHTML = "";
+    speedList.prepend(speedItem(e));
+    while (speedList.children.length > 6) speedList.lastChild.remove();
+  }
+
+  const st = await loadStatus();
+  const camBox = document.getElementById("cameras");
+  st.cameras.slice().sort((a, b) => (a.type === "lot" ? -1 : 1)).forEach((c) => camBox.appendChild(PV.cameraFigure(c)));
+  await loadSlots();
+  loadForecast();
+  const traffic = await PV.api("/api/traffic");
+  traffic.events.slice(0, 6).reverse().forEach(addSpeed);
+
+  if (PV.socket) {
+    let pending = false;
+    PV.socket.on("slots", () => {
+      if (pending) return;
+      pending = true;
+      setTimeout(() => { pending = false; loadSlots(); }, 150);
+    });
+    PV.socket.on("booking", loadSlots);
+    PV.socket.on("speed", addSpeed);
+  }
+  setInterval(loadStatus, 30000);
+  setInterval(loadForecast, 5 * 60000);
+})().catch((e) => PV.toast(e.message));
+</script>
+{% endblock %}

@@ -1,0 +1,39 @@
+{
+  "cameras": [
+    {
+      "id": "cam1",
+      "name": "Entry lane",
+      "type": "lane",
+      "source": "videos/entry_lane.mp4",
+      "description": "Overhead camera on the entry lane. Detects and tracks vehicles and measures their speed between two lines.",
+      "detector_confidence": 0.15,
+      "speed_line1": [
+        0.05,
+        0.25,
+        0.95,
+        0.25
+      ],
+      "speed_line2": [
+        0.05,
+        0.58,
+        0.95,
+        0.58
+      ],
+      "speed_line_distance_m": 2.46,
+      "read_plates": false,
+      "ocr_ignore_regions": [],
+      "detector_model": "models/yolov8m.pt",
+      "calibration_note": "Overhead view: a 4.6 m car is ~266 px long, so ~58 px per metre. Lines are 142 px apart = 2.46 m.",
+      "px_per_meter": 58.0
+    },
+    {
+      "id": "cam2",
+      "name": "Lot A overhead",
+      "type": "lot",
+      "source": "videos/parking_lot.mp4",
+      "description": "Overhead camera above Lot A. Decides for each of the 69 bays whether it is free or occupied.",
+      "slots_file": "config/parking_slots.json",
+      "overstay_rule": false
+    }
+  ]
+}

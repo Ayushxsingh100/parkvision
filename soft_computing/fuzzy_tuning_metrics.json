@@ -1,0 +1,8 @@
+{
+  "train_regret_default_s": 4.346,
+  "train_regret_tuned_s": 1.085,
+  "test_regret_default_s": 4.349,
+  "test_regret_tuned_s": 3.026,
+  "elapsed_s": 21.34,
+  "meaning": "mean extra seconds a simulated driver loses vs the best free bay"
+}

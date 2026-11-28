@@ -1,0 +1,12 @@
+# Demo mode (what the public website runs). Small: no OpenCV, no PyTorch.
+Flask==3.1.*
+Flask-SocketIO==5.5.*
+simple-websocket==1.1.*
+gunicorn==23.*
+numpy>=1.26,<3
+scipy>=1.11
+networkx>=3.0
+scikit-fuzzy==0.5.0
+reportlab>=4.2
+bcrypt==4.*
+PyJWT==2.*

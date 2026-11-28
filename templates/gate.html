@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Gate desk{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Gate desk</h1>
+    <p>Issue a ticket for a driver who arrives without a booking. The price follows current demand.</p>
+  </div>
+</div>
+
+<div class="grid-even">
+  <form class="panel" id="gate-form" novalidate>
+    <div class="field">
+      <label for="plate">Registration number</label>
+      <input class="plate-input" id="plate" type="text" autocomplete="off" spellcheck="false" placeholder="DL3CAB1234" maxlength="13" required>
+      <span class="hint">Indian format, for example PB32AB1234 or 22BH1234AA.</span>
+    </div>
+    <div class="field">
+      <span class="label" id="vt-label">Vehicle</span>
+      <div class="segmented" role="radiogroup" aria-labelledby="vt-label">
+        <label><input type="radio" name="vehicle_type" value="car" checked><span>Car / SUV</span></label>
+        <label><input type="radio" name="vehicle_type" value="bike"><span>Two-wheeler</span></label>
+        <label><input type="radio" name="vehicle_type" value="truck"><span>Van / truck</span></label>
+      </div>
+    </div>
+    <div class="field">
+      <label for="hours">Expected stay</label>
+      <select id="hours">
+        {% for h in range(1, 13) %}<option value="{{ h }}">{{ h }} hour{% if h > 1 %}s{% endif %}</option>{% endfor %}
+      </select>
+    </div>
+    <p class="form-error" id="form-error" role="alert"></p>
+    <button class="btn wide" type="submit" id="btn-issue">Issue ticket</button>
+    <div id="pricing-why" class="small muted" style="margin-top:1rem"></div>
+  </form>
+
+  <div>
+    <article class="ticket" id="ticket" aria-live="polite" aria-label="Ticket preview">
+      <header><span class="p-sign" aria-hidden="true">P</span><div><strong>ParkVision, Lot A</strong><br><span class="small muted" id="t-id">Preview</span></div></header>
+      <div class="plate-row" id="t-plate"><span class="plate large masked">– – – –</span></div>
+      <dl>
+        <dt>Vehicle</dt><dd id="t-vehicle">Car / SUV</dd>
+        <dt>From</dt><dd id="t-from">Now</dd>
+        <dt>Until</dt><dd id="t-until">–</dd>
+        <dt>Rate</dt><dd id="t-rate">–</dd>
+        <dt>Tariff</dt><dd id="t-tariff">–</dd>
+      </dl>
+      <div class="total"><span>Total</span><strong id="t-total">–</strong></div>
+    </article>
+    <p class="btn-row" id="after" hidden style="justify-content:center;margin-top:1.25rem">
+      <a class="btn" id="pdf" target="_blank" rel="noopener">Print ticket (PDF)</a>
+      <a class="btn secondary" id="verify" target="_blank" rel="noopener">Open verification page</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const vt = () => document.querySelector('input[name="vehicle_type"]:checked').value;
+  let issued = false;
+
+  async function preview() {
+    if (issued) return;
+    const hours = Number($("hours").value);
+    const q = await PV.api(`/api/pricing/quote?vehicle_type=${vt()}&hours=${hours}`);
+    $("t-vehicle").textContent = PV.vehicleLabel[vt()];
+    $("t-until").textContent = new Date(Date.now() + hours * 3600e3).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+    $("t-rate").textContent = `${PV.rupees(q.effective_hourly_rate, 2)} / h`;
+    $("t-tariff").textContent = q.tariff_label.replace(/^⚡\s*/, "");
+    $("t-total").textContent = PV.rupees(q.total_amount, 2);
+    const t = q.anfis_telemetry;
+    $("pricing-why").innerHTML = `Why this price: the lot is ${Math.round(q.occupancy_pct)}% full, it is ${t.inputs.hour}:00 and the weather is ${q.weather_condition}. ` +
+      `The ANFIS model's strongest rule is <strong>${PV.esc(t.top_rule)}</strong>, giving a ${q.pricing_multiplier.toFixed(2)}× multiplier on the ${PV.rupees(q.base_hourly_rate)} base rate.`;
+  }
+
+  $("plate").addEventListener("input", (e) => {
+    e.target.value = e.target.value.toUpperCase();
+    if (!issued) $("t-plate").innerHTML = e.target.value ? `<span class="plate large">${PV.esc(e.target.value)}</span>` : '<span class="plate large masked">– – – –</span>';
+  });
+  document.querySelectorAll('input[name="vehicle_type"]').forEach((r) => r.addEventListener("change", preview));
+  $("hours").addEventListener("change", preview);
+
+  $("gate-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("form-error").textContent = "";
+    if (issued) { location.reload(); return; }
+    $("btn-issue").disabled = true;
+    try {
+      const r = await PV.api("/api/gate/tickets", { method: "POST", body: { plate: $("plate").value, vehicle_type: vt(), hours: Number($("hours").value) } });
+      issued = true;
+      $("t-id").textContent = `Ticket ${r.receipt_id}`;
+      $("t-plate").innerHTML = PV.plateHTML(r.plate, "large");
+      $("t-from").textContent = PV.dateTime(r.entry_time);
+      $("t-until").textContent = PV.dateTime(r.exit_time);
+      $("t-total").textContent = PV.rupees(r.total, 2);
+      $("pdf").href = r.pdf_url;
+      $("verify").href = r.verify_url;
+      $("after").hidden = false;
+      $("btn-issue").textContent = "Issue another ticket";
+      PV.toast(`Ticket ${r.receipt_id} issued`);
+    } catch (err) {
+      $("form-error").textContent = err.message;
+    } finally {
+      $("btn-issue").disabled = false;
+    }
+  });
+
+  preview().catch((e) => PV.toast(e.message));
+})();
+</script>
+{% endblock %}

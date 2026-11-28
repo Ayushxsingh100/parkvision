@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}Book a bay{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Book a bay</h1>
+    <p>Pick a free bay on the map, or let ParkVision choose the best one for your vehicle.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div>
+    <figure class="lot-figure" id="lot"></figure>
+    <div class="lot-legend" aria-hidden="true">
+      <span><i class="swatch free"></i>Free, click to choose</span>
+      <span><i class="swatch taken"></i>Occupied</span>
+      <span><i class="swatch reserved"></i>Reserved</span>
+      <span><i class="swatch closed"></i>Closed</span>
+    </div>
+    <div class="panel" id="route-panel" hidden style="margin-top:1.25rem">
+      <div class="panel-title"><div><h2>Your route</h2><p id="route-meta"></p></div></div>
+      <ol id="route-steps" style="margin:0;padding-left:1.2rem"></ol>
+    </div>
+  </div>
+
+  <div class="panel" id="flow">
+    <form id="booking-form" novalidate>
+      <ol class="steps">
+        <li class="current" id="step-vehicle">
+          <h3>Your vehicle</h3>
+          <div class="field">
+            <label for="plate">Registration number</label>
+            <input class="plate-input" id="plate" name="plate" type="text" autocomplete="off" spellcheck="false" placeholder="PB32AB1234" maxlength="13" required>
+          </div>
+          <div class="field">
+            <span class="label" id="vt-label">Vehicle</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="vt-label">
+              <label><input type="radio" name="vehicle_type" value="car" checked><span>Car / SUV</span></label>
+              <label><input type="radio" name="vehicle_type" value="bike"><span>Two-wheeler</span></label>
+              <label><input type="radio" name="vehicle_type" value="truck"><span>Van / truck</span></label>
+            </div>
+          </div>
+          <div class="field">
+            <label for="hours">How long</label>
+            <select id="hours" name="hours">
+              {% for h in range(1, 13) %}<option value="{{ h }}" {% if h == 2 %}selected{% endif %}>{{ h }} hour{% if h > 1 %}s{% endif %}</option>{% endfor %}
+            </select>
+          </div>
+          <p id="quote-line" class="small" aria-live="polite"></p>
+        </li>
+
+        <li id="step-bay">
+          <h3>Choose a bay</h3>
+          <p class="small muted" id="bay-help">Click a green bay on the map, or choose its number here.</p>
+          <div class="field" style="max-width:220px">
+            <label for="bay-select" class="visually-hidden">Free bay</label>
+            <select id="bay-select"><option value="">Free bays…</option></select>
+          </div>
+          <p id="chosen-bay" style="font-weight:700" aria-live="polite"></p>
+          <button type="button" class="btn secondary" id="btn-best">Pick the best bay for me</button>
+          <div id="recs" style="margin-top:.75rem"></div>
+        </li>
+
+        <li id="step-details">
+          <h3>Your details</h3>
+          <div class="field">
+            <label for="name">Name <span class="muted">(optional)</span></label>
+            <input id="name" name="customer_name" type="text" autocomplete="name" maxlength="60">
+          </div>
+          <div class="field">
+            <label for="phone">Mobile number <span class="muted">(optional)</span></label>
+            <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="98765 43210">
+          </div>
+          <p class="form-error" id="form-error" role="alert"></p>
+          <button type="submit" class="btn wide" id="btn-pay">Reserve and pay</button>
+          <p class="small muted" style="margin-top:.6rem">Demo: no money is taken. Payment is simulated and the reservation holds the bay until your time runs out.</p>
+        </li>
+      </ol>
+    </form>
+
+    <div id="done" hidden></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  let chosen = null, lastQuote = null, slotsCache = [];
+
+  const map = new LotMap($("lot"), {
+    selectable: true,
+    label: "Lot A. Choose a free bay.",
+    onSelect: (slot, lostId) => {
+      if (!slot && lostId) { setChosen(null); $("form-error").textContent = "That bay was just taken. Pick another one."; return; }
+      setChosen(slot, null);
+    },
+  });
+
+  const vehicleType = () => document.querySelector('input[name="vehicle_type"]:checked').value;
+
+  function setChosen(slot, rec) {
+    chosen = slot;
+    $("chosen-bay").textContent = slot ? `Bay ${slot.bay} selected${rec ? `, ${rec.walking_distance_m} m walk to the gate` : ""}` : "";
+    $("step-bay").classList.toggle("done", !!slot);
+    $("step-details").classList.toggle("current", !!slot);
+    map.select(slot ? slot.id : null);
+    $("bay-select").value = slot ? String(slot.id) : "";
+    if (slot) $("form-error").textContent = "";
+  }
+
+  async function refreshQuote() {
+    try {
+      const q = await PV.api(`/api/pricing/quote?vehicle_type=${vehicleType()}&hours=${$("hours").value}`);
+      lastQuote = q;
+      const disc = q.stay_discount_factor < 1 ? `, long-stay discount ${Math.round((1 - q.stay_discount_factor) * 100)}%` : "";
+      $("quote-line").innerHTML = `<strong>${PV.rupees(q.total_amount)}</strong> for ${$("hours").value} h at ${PV.rupees(q.effective_hourly_rate, 2)} per hour (demand ${q.pricing_multiplier.toFixed(2)}×${disc})`;
+      $("btn-pay").textContent = `Reserve and pay ${PV.rupees(q.total_amount)}`;
+    } catch (e) { $("quote-line").textContent = e.message; }
+  }
+
+  async function loadSlots() {
+    const data = await PV.api("/api/slots");
+    slotsCache = data.slots;
+    map.update(data.slots);
+    const free = data.slots.filter((s) => s.effective_status === "available");
+    $("bay-select").innerHTML = `<option value="">${free.length} free bays…</option>` +
+      free.map((s) => `<option value="${s.id}">Bay ${s.bay}</option>`).join("");
+    if (chosen) $("bay-select").value = String(chosen.id);
+  }
+
+  $("btn-best").addEventListener("click", async () => {
+    const r = await PV.api(`/api/slots/recommend?vehicle_type=${vehicleType()}`);
+    if (!r.best) { $("recs").innerHTML = '<p class="notice warn">No free bays right now. Try again in a few minutes.</p>'; return; }
+    const top = r.ranked.slice(0, 3);
+    map.highlight(top.map((b) => b.slot_id));
+    $("recs").innerHTML = `<p class="small muted" style="margin-bottom:.4rem">Fuzzy-logic suitability, out of 100:</p>` + top.map((b, i) => `
+      <button type="button" class="btn ${i ? "secondary" : ""} small" data-slot="${b.slot_id}" style="margin:0 .35rem .35rem 0">
+        Bay ${b.bay}: ${Math.round(b.score)}</button>`).join("") +
+      `<p class="small" style="margin-top:.25rem">Bay ${top[0].bay}: ${PV.esc(top[0].reason.toLowerCase())}, ${top[0].walking_distance_m} m walk.</p>`;
+    $("recs").querySelectorAll("button[data-slot]").forEach((btn) => btn.addEventListener("click", () => {
+      const id = Number(btn.dataset.slot);
+      setChosen(slotsCache.find((s) => s.id === id), top.find((b) => b.slot_id === id));
+    }));
+    setChosen(slotsCache.find((s) => s.id === top[0].slot_id), top[0]);
+  });
+
+  $("bay-select").addEventListener("change", (e) => {
+    const slot = slotsCache.find((s) => s.id === Number(e.target.value));
+    setChosen(slot || null);
+  });
+  $("plate").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase(); });
+  document.querySelectorAll('input[name="vehicle_type"]').forEach((r) => r.addEventListener("change", () => { refreshQuote(); map.highlight([]); $("recs").innerHTML = ""; }));
+  $("hours").addEventListener("change", refreshQuote);
+
+  $("booking-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errBox = $("form-error");
+    errBox.textContent = "";
+    if (!$("plate").value.trim()) { errBox.textContent = "Enter your registration number."; $("plate").focus(); return; }
+    if (!chosen) { errBox.textContent = "Choose a bay on the map first."; return; }
+    const btn = $("btn-pay");
+    btn.disabled = true;
+    try {
+      const order = await PV.api("/api/bookings", { method: "POST", body: {
+        slot_id: chosen.id, plate: $("plate").value, vehicle_type: vehicleType(), hours: Number($("hours").value),
+        customer_name: $("name").value, phone: $("phone").value } });
+      btn.textContent = "Confirming payment…";
+      const paid = await PV.api(`/api/bookings/${order.booking_ref}/pay`, { method: "POST", body: { order_id: order.order_id } });
+      try { sessionStorage.setItem("pv-last-booking", JSON.stringify({ ref: order.booking_ref, order: order.order_id })); } catch (_) {}
+      showDone(paid, order);
+    } catch (err) {
+      errBox.textContent = err.message;
+      if (err.status === 409) { setChosen(null); loadSlots(); }
+    } finally {
+      btn.disabled = false;
+      refreshQuote();
+    }
+  });
+
+  async function showDone(paid, order) {
+    const b = paid.booking, r = paid.receipt;
+    $("booking-form").hidden = true;
+    const done = $("done");
+    done.hidden = false;
+    done.innerHTML = `
+      <div class="notice" style="border-color:var(--free);background:#DDF1E6"><p><strong>Bay ${b.bay} is reserved for you.</strong> Show this ticket at the gate.</p></div>
+      <article class="ticket" aria-label="Parking ticket">
+        <header><span class="p-sign" aria-hidden="true">P</span><div><strong>ParkVision, Lot A</strong><br><span class="small muted">Ticket ${PV.esc(r.receipt_id)}</span></div></header>
+        <div class="plate-row">${PV.plateHTML(b.plate, "large")}</div>
+        <dl>
+          <dt>Bay</dt><dd>${b.bay}</dd>
+          <dt>From</dt><dd>${PV.dateTime(b.start_time)}</dd>
+          <dt>Until</dt><dd>${PV.dateTime(b.end_time)}</dd>
+          <dt>Rate</dt><dd>${PV.rupees(b.rate, 2)} / h</dd>
+          <dt>Booking</dt><dd>${PV.esc(b.booking_ref)}</dd>
+        </dl>
+        <div class="total"><span>Total paid</span><strong>${PV.rupees(b.amount, 2)}</strong></div>
+      </article>
+      <p class="btn-row" style="margin-top:1.25rem;justify-content:center">
+        <a class="btn" href="${r.pdf_url}" target="_blank" rel="noopener">Download ticket (PDF)</a>
+        <button type="button" class="btn danger" id="btn-cancel">Cancel booking</button>
+      </p>
+      <p class="small muted" style="text-align:center"><a href="/book">Book another bay</a></p>`;
+    $("btn-cancel").addEventListener("click", async () => {
+      if (!confirm(`Cancel the reservation for bay ${b.bay}?`)) return;
+      await PV.api(`/api/bookings/${b.booking_ref}/cancel`, { method: "POST", body: { order_id: order.order_id } });
+      PV.toast(`Booking cancelled. Bay ${b.bay} is free again.`);
+      setTimeout(() => location.reload(), 900);
+    });
+    await loadSlots();
+    try {
+      const route = await PV.api(`/api/route?bay=${b.bay}`);
+      map.drawRoute(route);
+      $("route-panel").hidden = false;
+      $("route-meta").textContent = `${route.distance_m} m from the entry, about ${route.drive_time_s} s at 10 km/h. Planned by particle swarm optimisation.`;
+      $("route-steps").innerHTML = route.directions.map((d) => `<li>${PV.esc(d)}</li>`).join("");
+    } catch (_) { /* route is a bonus */ }
+  }
+
+  await loadSlots();
+  refreshQuote();
+  if (PV.socket) {
+    PV.socket.on("slots", loadSlots);
+    PV.socket.on("booking", loadSlots);
+  }
+})().catch((e) => PV.toast(e.message));
+</script>
+{% endblock %}
