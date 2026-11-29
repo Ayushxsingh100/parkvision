@@ -4,7 +4,7 @@
 
 ParkVision watches a car park through two cameras. It works out which of the 69 bays are free, measures how fast cars drive on the entry lane, prices a bay according to demand, recommends the best bay for each driver, plans the route to it and forecasts how busy the lot will be over the next 24 hours.
 
-**Live demo:** _add your Render URL here_ &nbsp;·&nbsp; ![tests](https://github.com/OWNER/REPO/actions/workflows/tests.yml/badge.svg)
+**Live demo:** _add your Render URL here_ &nbsp;·&nbsp; ![tests](https://github.com/Ayushxsingh100/parkvision/actions/workflows/tests.yml/badge.svg)
 
 ![Overview page: live bay map, cameras, tariff board and forecast](docs/screenshots/overview.png)
 
