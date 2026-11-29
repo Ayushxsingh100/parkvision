@@ -93,7 +93,8 @@ class DemoReplay:
             out.append({"id": cid, "name": c["name"], "type": c["type"],
                         "description": c.get("description", ""), "mode": "demo",
                         "video": c["video"], "poster": c["poster"],
-                        "duration": c["duration"], "position": round(self.position(cid), 3)})
+                        "duration": c["duration"], "position": round(self.position(cid), 3),
+                        **({"bay_engine": c["bay_engine"]} if c.get("bay_engine") else {})})
         return out
 
     def slot_layout(self, cam_id: str) -> List[Any]:
@@ -190,11 +191,14 @@ class LiveCameras:
             self.cams = json.load(f)["cameras"]
         self.frames: Dict[str, bytes] = {}
         self.frame_lock = threading.Lock()
+        self.engines: Dict[str, Dict[str, Any]] = {}
 
     def camera_list(self) -> List[Dict[str, Any]]:
         return [{"id": c["id"], "name": c["name"], "type": c["type"],
                  "description": c.get("description", ""), "mode": "live",
-                 "stream": f"/api/cameras/{c['id']}/stream"} for c in self.cams]
+                 "stream": f"/api/cameras/{c['id']}/stream",
+                 **({"bay_engine": self.engines[c["id"]]} if c["id"] in self.engines else {})}
+                for c in self.cams]
 
     def start(self) -> None:
         for cam in self.cams:
@@ -227,6 +231,9 @@ class LiveCameras:
             from detection.plate_detector import PlateDetector
             plates = PlateDetector(Config.PLATE_MODEL_PATH, cam.get("ocr_ignore_regions", []))
         proc = LaneProcessor(cam, size, plate_detector=plates) if cam["type"] == "lane" else LotProcessor(cam)
+        if cam["type"] == "lot":
+            self.engines[cam["id"]] = {"engine": proc.engine, "live": True}
+            storage.add_log(camera_id=cam["id"], level="info", message=f"Bay engine: {proc.engine}")
         storage.add_log(camera_id=cam["id"], level="info", message=f"Camera started ({src})")
 
         idx, loop_offset, last_state, last_stats = 0, 0.0, None, 0.0

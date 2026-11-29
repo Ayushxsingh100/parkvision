@@ -17,3 +17,5 @@ jobs:
         run: cd silicon && make verify
       - name: Synthesis to SKY130 standard cells
         run: cd silicon && make synth
+      - name: Chip as the parking system's bay engine (Python calls the compiled RTL)
+        run: python -m silicon.chip_engine --build && python -m pytest -q silicon/tests/test_chip_engine.py

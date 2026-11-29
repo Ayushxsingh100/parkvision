@@ -61,6 +61,12 @@ PyTorch adds over a gigabyte. The forward pass of a small LSTM is a few matrix m
 **Why put the bay counter in hardware?**
 It is the step that touches every pixel: 792,000 per frame. In hardware it costs one clock per pixel, with no CPU, so a 50 MHz chip handles 63 frames per second, and a camera could ship with it built in. It is also simple and well-defined, which makes it a good first chip.
 
+**Is the chip connected to the parking system, or separate?**
+Connected. Verilator compiles the Verilog into C++, I wrap it in a small C API and build a shared library, and Python calls it with ctypes. Each video frame is cleaned up in software, then streamed into the simulated chip one pixel per clock; Python reads the free count and each bay's result from the chip's pins. That object has the same interface as the software detector, so one setting switches the engine. The demo's bay map was generated this way, and the script compared chip and software on every frame: 46,851 bay checks, zero mismatches. The chip also runs its self-test at start-up and the system falls back to Python if it fails or cannot be built.
+
+**Why split the work like that, software cleanup and hardware counting?**
+That is how a smart-camera SoC is usually divided: an image signal processor does filtering, a fixed-function block does the per-pixel counting. Moving the adaptive threshold on-chip would need line buffers (a few rows of SRAM); that is listed as future work.
+
 **Walk me through the architecture.**
 The pixel stage tracks (x, y) and finds the bay with column comparators, row comparators and a small ROM, all generated from the same JSON the software uses. The count stage has 69 13-bit counters and one shared incrementer. Only one pixel arrives per clock, so 69 adders would waste area. The sweep stage runs after the last pixel, one bay per clock, during the camera's blanking time. It applies threshold and hysteresis and clears the counter. That costs 69 cycles, against 792,000 for the frame.
 

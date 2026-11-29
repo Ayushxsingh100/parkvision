@@ -57,13 +57,14 @@ ParkVision watches a car park through two cameras. It works out which of the 69 
 
 ### Custom silicon: the bay counter as a chip
 
-`silicon/` holds a hardware version of the bay-occupancy stage, written in Verilog and taken all the way to a routed layout on the SkyWater SKY130 process.
+`silicon/` holds a hardware version of the bay-occupancy stage, written in Verilog and taken all the way to a routed layout on the SkyWater SKY130 process. **The website runs on it:** the bay map you see in the demo was produced by the chip, not by the Python counter.
 
 <p>
   <img src="docs/screenshots/layout.jpg" width="49%" alt="Routed layout of the bay-occupancy chip">
   <img src="docs/screenshots/silicon.png" width="49%" alt="Chip block diagram and results on the How it works page">
 </p>
 
+- **Chip mode.** Verilator compiles the RTL into a shared library (`silicon/chipsim/bay_engine_capi.cpp`), and `silicon/chip_engine.py` drives its clock and pins from Python. `ChipBayDetector` has the same interface as the software detector, so the camera pipeline switches with one setting: `"engine": "chip"` in `cameras.json`, or `PARKVISION_BAY_ENGINE=chip|python|auto`. Software does the image clean-up (grey, blur, adaptive threshold); the chip does the counting, threshold and hysteresis, as it would inside a smart camera. The chip runs its self-test at start-up and the system falls back to Python if the chip cannot be built. `tools/chip_timeline.py` regenerated the public demo's bay timeline on the chip, checking every frame against Python on the way (46,851 bay checks, 0 mismatches, about 0.8 million chip clock cycles per frame, about 0.1 s per frame in simulation).
 - **Streaming design.** One edge pixel per clock. A bay lookup (comparators and a ROM generated from `config/parking_slots.json`) feeds 69 13-bit counters through a single shared read/write port. During the camera's blanking time, a sweep visits one bay per clock, applies the threshold and 3-frame hysteresis, and clears the counter.
 - **Verified bit-for-bit.** All 679 video frames streamed through a Verilator simulation: **46,851 bay decisions, 0 mismatches** with the Python detector. Five cocotb unit tests cover the threshold boundary, hysteresis, overrun and self-test.
 - **Built-in self-test.** An LFSR generates 4 test frames (6, 94, 50 and 25% ones, so every counter bit toggles and hysteresis flips). A 32-bit MISR compresses the results against a golden signature from the bit-exact Python model (`silicon/model.py`). All 10 hand-picked stuck-at faults are caught, and 82% of 300 randomly sampled gate-level faults (the rest are mostly normal-mode-only paths such as the read port; see `silicon/results/fault_campaign.json`).
@@ -85,6 +86,8 @@ ParkVision watches a car park through two cameras. It works out which of the 69 
 sudo apt install iverilog verilator yosys      # or the equivalent on your OS
 pip install -r requirements-live.txt cocotb
 cd silicon && make all                          # gen, verify, test, faults, synth
+python -m silicon.chip_engine --build           # compile the chip into a library Python can call
+python tools/chip_timeline.py                   # regenerate the demo's bay map on the chip
 ORFS=/path/to/OpenROAD-flow-scripts silicon/layout/run_orfs.sh   # place and route
 ```
 
@@ -155,10 +158,11 @@ backend/          Flask app, auth, storage, camera runtime (demo replay + live),
 detection/        bay occupancy, YOLOv8, DeepSORT, speed, number plates
 soft_computing/   fuzzy allocator, PSO tuner, GA, ANFIS pricing, PSO router, LSTM, violation FIS
 silicon/          Verilog chip for bay counting: RTL, bit-exact model, Verilator + cocotb tests,
-                  BIST fault campaign, SKY130 synthesis, place-and-route config, routed GDS
+                  BIST fault campaign, SKY130 synthesis, place-and-route config, routed GDS,
+                  chip_engine.py (the compiled chip as the system's bay detector)
 templates/ static/  the web interface (no build step; vanilla JS + Socket.IO)
 config/           bay calibration (parking_slots.json)
-demo_data/        timeline produced by tools/precompute_demo.py
+demo_data/        timeline produced by tools/precompute_demo.py (bay states: tools/chip_timeline.py)
 videos/           source clips          tools/   offline scripts          tests/   pytest suite
 ```
 

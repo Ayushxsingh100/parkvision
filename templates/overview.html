@@ -24,6 +24,7 @@
       <span><i class="swatch reserved"></i>Reserved</span>
       <span><i class="swatch closed"></i>Closed</span>
     </div>
+    <p class="engine-note" id="engine-note" hidden></p>
     <dl class="stat-strip">
       <div><dt>Occupied</dt><dd id="occ-n">–</dd></div>
       <div><dt>Reserved online</dt><dd id="res-n">–</dd></div>
@@ -110,6 +111,15 @@
   const st = await loadStatus();
   const camBox = document.getElementById("cameras");
   st.cameras.slice().sort((a, b) => (a.type === "lot" ? -1 : 1)).forEach((c) => camBox.appendChild(PV.cameraFigure(c)));
+  const lotCam = st.cameras.find((c) => c.type === "lot");
+  const eng = lotCam && lotCam.bay_engine;
+  if (eng && eng.engine === "chip") {
+    const note = document.getElementById("engine-note");
+    note.innerHTML = eng.live
+      ? 'Bay states computed live by the <a href="/how-it-works#h-silicon">bay_engine chip</a> (Verilog, simulated).'
+      : `Bay states computed by the <a href="/how-it-works#h-silicon">bay_engine chip</a> (Verilog, simulated), verified identical to the software on ${eng.bay_checks.toLocaleString("en-IN")} bay checks.`;
+    note.hidden = false;
+  }
   await loadSlots();
   loadForecast();
   const traffic = await PV.api("/api/traffic");

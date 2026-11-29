@@ -343,6 +343,9 @@ def api_ai_metrics():
     if os.path.exists(chip):
         with open(chip, encoding="utf-8") as f:
             out["silicon"] = json.load(f)
+        lot = next((c for c in runtime().camera_list() if c.get("bay_engine")), None)
+        if lot:
+            out["silicon"]["bay_engine_in_use"] = lot["bay_engine"]
     return jsonify(out)
 
 

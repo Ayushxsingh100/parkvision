@@ -124,15 +124,29 @@ class LaneProcessor:
 
 
 class LotProcessor:
-    """Bay occupancy via pixel counting with hysteresis."""
+    """Bay occupancy via pixel counting with hysteresis.
+
+    The counting can run on the bay_engine chip (the Verilog design in silicon/,
+    simulated cycle by cycle) or in Python; both give identical results.
+    Choose with "engine" in cameras.json or PARKVISION_BAY_ENGINE (chip|python|auto).
+    """
 
     def __init__(self, cam: Dict[str, Any]):
         self.cam = cam
-        self.detector = ParkingSlotDetector(resolve(cam.get("slots_file", "config/parking_slots.json")))
+        slots = resolve(cam.get("slots_file", "config/parking_slots.json"))
+        engine = os.getenv("PARKVISION_BAY_ENGINE") or cam.get("engine", "auto")
+        try:
+            from silicon.chip_engine import make_bay_detector
+            self.detector = make_bay_detector(slots, engine)
+        except ImportError:
+            self.detector = ParkingSlotDetector(slots)
+            self.detector.engine = "python"
+        self.engine = getattr(self.detector, "engine", "python")
 
     def process(self, frame: np.ndarray, t: float) -> FrameResult:
         result = self.detector.check_spaces(frame)
         out = self.detector.draw_overlay(frame, result)
         _label(out, f"{result['free']} of {result['total']} bays free", (16, 34), INK, scale=0.7)
-        return FrameResult(out, {"free": result["free"], "total": result["total"]},
+        return FrameResult(out, {"free": result["free"], "total": result["total"],
+                                 "engine": self.engine},
                            slot_statuses=result["statuses"])

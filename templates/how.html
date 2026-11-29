@@ -165,6 +165,7 @@
       <li><strong>Self-test built in.</strong> An LFSR generates four pseudo-random test frames with different pixel densities; a 32-bit signature register (MISR) compresses the results. The signature must match a value computed by a bit-exact Python model.</li>
       <li><strong>Laid out as a real chip.</strong> OpenROAD placed and routed the design on SkyWater 130 nm: floorplan, placement, clock tree, routing, parasitic extraction and timing sign-off.</li>
     </ul>
+    <p><strong>The demo runs on this chip.</strong> The bay map on the <a href="/">Lot A page</a> is not computed by the Python counter. Each video frame is cleaned up in software (grey, blur, threshold), then streamed pixel by pixel into the compiled Verilog chip, which counts, thresholds and applies hysteresis, and the website reads its result pins. The camera pipeline switches between the chip and Python with one setting, and falls back to Python if the chip cannot be built.</p>
     <p>The first layout attempt failed: the router ran out of tracks. The cause was two separate 69-way multiplexers reading the counters, one for counting and one for the sweep. They never work at the same time, so I merged them into one shared port. Logic area fell 10% and the design routed cleanly.</p>
     <figure style="margin:1rem 0 0">
       <img src="/static/img/chip-layout.jpg" alt="Routed layout of the bay-occupancy chip: dense blue, red and green metal wiring filling a square die" loading="lazy" style="width:100%;border-radius:4px">
@@ -258,10 +259,16 @@
     if (c) {
       const v = c.verification, sy = c.synthesis, st = c.self_test;
       const L = c.layout;
-      const rows = [
+      const use = c.bay_engine_in_use;
+      const rows = [];
+      if (use && use.engine === "chip") rows.push(
+        ["Engine behind the live bay map", use.live ? "this chip, simulated live" : `this chip, simulated: ${use.frames} frames, ${(use.cycles_per_frame / 1e6).toFixed(2)} million clock cycles each`],
+        ["Chip self-test before the run", `${use.self_test || "pass"}, signature ${use.self_test_signature || "–"}`],
+      );
+      rows.push(
         ["Bay checks against the Python detector", `${v.bay_checks.toLocaleString("en-IN")} (${v.frames} frames), ${v.bay_mismatches} mismatches`],
         ["Standard cells (SKY130 HD)", `${sy.cells.toLocaleString("en-IN")}, of which ${sy.flip_flops.toLocaleString("en-IN")} flip-flops`],
-      ];
+      );
       if (L) rows.push(
         ["Die size after layout", `${L.die_um[0]} × ${L.die_um[1]} µm (${L.die_area_mm2} mm²)`],
         ["Timing at 50 MHz, after routing", `met, worst slack +${L.setup.worst_slack_ns} ns; 0 hold violations`],
