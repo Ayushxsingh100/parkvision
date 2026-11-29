@@ -171,7 +171,13 @@
       : s.effective_status === "maintenance" ? "was closed" : "was taken";
     const cls = s.effective_status === "available" ? "free" : s.effective_status === "reserved" ? "reserved" : "";
     if (changes.querySelector(".muted")) changes.innerHTML = "";
+    // A car manoeuvring in a bay can flip it back and forth for a second or two:
+    // keep one line per bay for such bursts instead of listing every flip.
+    const top = changes.firstElementChild;
+    if (top && top.dataset.bay === String(s.bay) && Date.now() - Number(top.dataset.t) < 4000) top.remove();
     const li = document.createElement("li");
+    li.dataset.bay = String(s.bay);
+    li.dataset.t = String(Date.now());
     li.className = "fresh";
     const now = new Date();
     li.innerHTML = `<span class="mark ${cls}" aria-hidden="true"></span><span class="what">Bay ${s.bay} ${verb}</span><time datetime="${now.toISOString()}">${now.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" })}</time>`;

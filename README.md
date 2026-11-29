@@ -4,9 +4,9 @@
 
 ParkVision watches a car park through two cameras. It works out which of the 69 bays are free, measures how fast cars drive on the entry lane, prices a bay according to demand, recommends the best bay for each driver, plans the route to it and forecasts how busy the lot will be over the next 24 hours.
 
-**Live demo:** _add your Render URL here_ &nbsp;·&nbsp; ![tests](https://github.com/Ayushxsingh100/parkvision/actions/workflows/tests.yml/badge.svg)
+**Live demo: [parkvision-5jvt.onrender.com](https://parkvision-5jvt.onrender.com/)** (free hosting: the first visit after a quiet spell takes about a minute to wake up) &nbsp;·&nbsp; ![tests](https://github.com/Ayushxsingh100/parkvision/actions/workflows/tests.yml/badge.svg)
 
-![Overview page: live bay map, cameras, tariff board and forecast](docs/screenshots/overview.png)
+![Home page: the drone footage of Lot A with live bay states drawn on top, the free-bay count and the latest changes](docs/screenshots/overview.png)
 
 ## What you can do
 
@@ -20,8 +20,8 @@ ParkVision watches a car park through two cameras. It works out which of the 69 
 | **Verify** `/verify/<ticket>` | Target of the QR code: shows whether a ticket is genuine, valid, expired or cancelled. |
 
 <p>
-  <img src="docs/screenshots/booking.png" width="62%" alt="Booking confirmed with ticket and PSO route drawn on the map">
-  <img src="docs/screenshots/mobile.png" width="20%" alt="Overview on a phone">
+  <img src="docs/screenshots/booking.png" width="62%" alt="Booking confirmed with ticket, and the PSO route drawn over the footage">
+  <img src="docs/screenshots/mobile.png" width="20%" alt="Home page on a phone">
   <img src="docs/screenshots/ticket.png" width="15%" alt="PDF ticket with QR code">
 </p>
 
@@ -60,8 +60,8 @@ ParkVision watches a car park through two cameras. It works out which of the 69 
 `silicon/` holds a hardware version of the bay-occupancy stage, written in Verilog and taken all the way to a signed-off, scan-testable layout on the SkyWater SKY130 process. **The website runs on it:** the bay map you see in the demo was produced by the chip, not by the Python counter.
 
 <p>
-  <img src="docs/screenshots/layout.jpg" width="49%" alt="Routed layout of the bay-occupancy chip">
-  <img src="docs/screenshots/silicon.png" width="49%" alt="Chip block diagram and results on the How it works page">
+  <img src="docs/screenshots/layout.jpg" width="49%" alt="The bay engine chip rendered from its signed-off layout">
+  <img src="docs/screenshots/silicon.png" width="49%" alt="Home page chip section: the die with flip-flops lit at their placed positions, and the selected bay boxed">
 </p>
 
 - **Run it in your browser.** The `/chip` page loads the chip compiled to WebAssembly (about 100 KB) and clocks it one pixel at a time in the visitor's browser: a scan line crosses the camera picture, each bay's counter climbs, the sweep decides the bays one per clock, and the built-in self-test can be run on demand. Visitors can park or remove a car in any bay and watch the 3-frame hysteresis wait before the chip changes its mind. After every frame the page recomputes the software's answer and compares, bay by bay. The browser build uses a second simulator, Yosys CXXRTL, compiled with clang to `wasm32-wasi`; the same `.wasm` was run on all 679 video frames with 0 mismatches, so Python, Verilator and CXXRTL all agree (`python -m silicon.web_chip --build --frames --check`).
