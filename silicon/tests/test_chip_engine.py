@@ -15,9 +15,9 @@ needs_chip = pytest.mark.skipif(not (shutil.which("verilator") and shutil.which(
 
 @needs_chip
 def test_chip_detector_matches_python_on_video():
+    cv2 = pytest.importorskip("cv2")
     from detection.parking_slot_detector import ParkingSlotDetector
     from silicon.chip_engine import ChipBayDetector
-    cv2 = pytest.importorskip("cv2")
 
     if not os.path.exists(VIDEO):
         pytest.skip("parking video not present")
@@ -36,6 +36,7 @@ def test_chip_detector_matches_python_on_video():
 
 @needs_chip
 def test_lot_processor_uses_chip_when_asked(monkeypatch):
+    pytest.importorskip("cv2")
     monkeypatch.setenv("PARKVISION_BAY_ENGINE", "chip")
     from backend.vision import LotProcessor
     proc = LotProcessor({"id": "cam2", "type": "lot", "slots_file": "config/parking_slots.json"})
@@ -43,6 +44,7 @@ def test_lot_processor_uses_chip_when_asked(monkeypatch):
 
 
 def test_python_engine_selectable(monkeypatch):
+    pytest.importorskip("cv2")
     monkeypatch.setenv("PARKVISION_BAY_ENGINE", "python")
     from backend.vision import LotProcessor
     proc = LotProcessor({"id": "cam2", "type": "lot", "slots_file": "config/parking_slots.json"})
