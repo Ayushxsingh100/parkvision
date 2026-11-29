@@ -90,7 +90,7 @@
   let chosen = null, lastQuote = null, slotsCache = [];
 
   const map = new LotMap($("lot"), {
-    selectable: true,
+    selectable: true, chips: true,
     label: "Lot A. Choose a free bay.",
     onSelect: (slot, lostId) => {
       if (!slot && lostId) { setChosen(null); $("form-error").textContent = "That bay was just taken. Pick another one."; return; }
@@ -108,6 +108,18 @@
     map.select(slot ? slot.id : null);
     $("bay-select").value = slot ? String(slot.id) : "";
     if (slot) $("form-error").textContent = "";
+    previewRoute(slot);
+  }
+
+  // Show the drive from the entry to the chosen bay as soon as a bay is picked.
+  let routeToken = 0;
+  async function previewRoute(slot) {
+    const token = ++routeToken;
+    if (!slot) { map.drawRoute(null); return; }
+    try {
+      const route = await PV.api(`/api/route?bay=${slot.bay}`);
+      if (token === routeToken) map.drawRoute(route);
+    } catch (_) { /* route is a bonus */ }
   }
 
   async function refreshQuote() {
@@ -185,7 +197,7 @@
     const done = $("done");
     done.hidden = false;
     done.innerHTML = `
-      <div class="notice" style="border-color:var(--free);background:#DDF1E6"><p><strong>Bay ${b.bay} is reserved for you.</strong> Show this ticket at the gate.</p></div>
+      <div class="notice ok"><p><strong>Bay ${b.bay} is reserved for you.</strong> Show this ticket at the gate.</p></div>
       <article class="ticket" aria-label="Parking ticket">
         <header><span class="p-sign" aria-hidden="true">P</span><div><strong>ParkVision, Lot A</strong><br><span class="small muted">Ticket ${PV.esc(r.receipt_id)}</span></div></header>
         <div class="plate-row">${PV.plateHTML(b.plate, "large")}</div>

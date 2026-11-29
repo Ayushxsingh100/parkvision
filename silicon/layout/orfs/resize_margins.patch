@@ -1,0 +1,17 @@
+diff --git a/flow/scripts/resize.tcl b/flow/scripts/resize.tcl
+index c8f18725..bba75d44 100644
+--- a/flow/scripts/resize.tcl
++++ b/flow/scripts/resize.tcl
+@@ -29,7 +29,11 @@ if {![info exists ::env(FOOTPRINT)]} {
+ }
+ 
+ puts "Perform buffer insertion..."
+-repair_design
++set rd_args {}
++if {[info exists ::env(SLEW_MARGIN)]} { lappend rd_args -slew_margin $::env(SLEW_MARGIN) }
++if {[info exists ::env(CAP_MARGIN)]} { lappend rd_args -cap_margin $::env(CAP_MARGIN) }
++if {[info exists ::env(MAX_WIRE_LENGTH)]} { lappend rd_args -max_wire_length $::env(MAX_WIRE_LENGTH) }
++repair_design {*}$rd_args
+ 
+ if { [info exists env(TIE_SEPARATION)] } {
+   set tie_separation $env(TIE_SEPARATION)

@@ -66,6 +66,17 @@ def _publish_speed_event(cam_id: str, ev: Dict[str, Any]) -> None:
 
 # --------------------------------------------------------------------- demo
 
+
+def _clean_footage(cam: Dict[str, Any]) -> Dict[str, str]:
+    """The same clip without drawn-on annotations, if it was exported (static/demo/<id>-clean.mp4).
+    The website draws its own live bay overlay on top of it."""
+    video = cam.get("video", "")
+    clean = video.replace(".mp4", "-clean.mp4")
+    path = os.path.join(Config.DEMO_VIDEO_DIR, os.path.basename(clean))
+    if video and os.path.exists(path):
+        return {"clean_video": clean, "clean_poster": clean.replace(".mp4", ".jpg")}
+    return {}
+
 class DemoReplay:
     """Loops the pre-computed timeline. Position = (now - origin) mod duration."""
 
@@ -94,6 +105,7 @@ class DemoReplay:
                         "description": c.get("description", ""), "mode": "demo",
                         "video": c["video"], "poster": c["poster"],
                         "duration": c["duration"], "position": round(self.position(cid), 3),
+                        **_clean_footage(c),
                         **({"bay_engine": c["bay_engine"]} if c.get("bay_engine") else {})})
         return out
 

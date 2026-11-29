@@ -1,129 +1,250 @@
 {% extends "base.html" %}
 {% block title %}Lot A right now{% endblock %}
-{% block content %}
-<section class="grid-2" aria-labelledby="lot-heading">
-  <div>
-    <div class="page-head">
+{% block main %}
+<div class="wrap">
+  <section class="hero" aria-labelledby="hero-h">
+    <div>
+      <figure id="lot"></figure>
+      <div class="lot-legend" aria-hidden="true">
+        <span><i class="swatch free"></i>Free</span>
+        <span><i class="swatch taken"></i>Occupied</span>
+        <span><i class="swatch reserved"></i>Reserved online</span>
+        <span><i class="swatch closed"></i>Closed</span>
+      </div>
+      <p class="engine-note" id="engine-note">{% if mode == 'demo' %}Recorded drone footage of Lot A, replayed in step with the bay states the system computed from it. Bookings, pricing, routing and forecasts run live.{% else %}Live overhead camera with the system's bay states drawn on top.{% endif %}</p>
+    </div>
+
+    <aside class="hero-side">
       <div>
-        <h1 id="lot-heading" class="visually-hidden">Lot A right now</h1>
-        <div class="free-count" aria-live="polite">
-          <span class="n" id="free-n">–</span>
-          <span class="of">bays free <span>of <span id="total-n">–</span> in Lot A</span></span>
+        <h1 id="hero-h">Cameras find the free bays. A chip we designed counts them.</h1>
+        <p class="lede">Every frame, the vision pipeline checks each of the 69 bays, and the bay engine chip, built from our own Verilog and laid out in SkyWater 130 nm, adds up the result.</p>
+      </div>
+
+      <div class="hero-count">
+        <div class="free-count">
+          <span class="n" id="free-n" aria-hidden="true">–</span>
+          <span class="of">of <span id="total-n">69</span> bays free<br>in Lot A right now</span>
         </div>
+        <p class="visually-hidden" aria-live="polite" id="free-live"></p>
+        <dl class="stat-strip">
+          <div><dt>Car, per hour</dt><dd id="price-now">–</dd></div>
+          <div><dt>Demand</dt><dd id="price-mult">–</dd></div>
+          <div><dt>Reserved online</dt><dd id="res-n">–</dd></div>
+        </dl>
       </div>
-      <div class="tariff-board" aria-label="Current tariff">
-        <div class="cell"><span class="label">Car, per hour</span><span class="value" id="price-now">–</span></div>
-        <div class="cell"><span class="label">Demand</span><span class="value" id="price-mult">–</span></div>
+
+      <div>
+        <h2 class="sub-h">Latest changes</h2>
+        <ul class="changes" id="changes"><li><span class="mark" aria-hidden="true"></span><span class="what muted">Watching the lot</span></li></ul>
+      </div>
+
+      <div class="btn-row">
+        <a class="btn" href="/book">Book a bay</a>
+        <a class="btn secondary" href="#silicon">See the chip</a>
+      </div>
+    </aside>
+  </section>
+
+  <section class="today" aria-label="Forecast and entry lane">
+    <div class="grid-even">
+      <div class="panel">
+        <div class="panel-title">
+          <div><h2>Next 24 hours</h2><p id="forecast-model">LSTM forecast from the current occupancy</p></div>
+          <div class="small muted" style="text-align:right">Busiest<br><strong id="peak" style="color:var(--ink);font-size:1rem">–</strong></div>
+        </div>
+        <div class="chart" id="forecast"></div>
+        <p id="advice" style="margin:.85rem 0 0"></p>
+      </div>
+      <div class="panel">
+        <div class="panel-title">
+          <div><h2>Entry lane speeds</h2><p>Measured by the lane camera. Plates can't be read from straight overhead, so readings are anonymous.</p></div>
+          <span class="limit-sign" aria-label="Speed limit {{ speed_limit|int }} km/h">{{ speed_limit|int }}</span>
+        </div>
+        <div id="lane-cam"></div>
+        <ul class="events" id="speeds" style="margin-top:.5rem"><li class="empty">Waiting for the next car to pass.</li></ul>
       </div>
     </div>
+  </section>
+</div>
 
-    <figure class="lot-figure" id="lot"></figure>
-    <div class="lot-legend" aria-hidden="true">
-      <span><i class="swatch free"></i>Free</span>
-      <span><i class="swatch taken"></i>Occupied</span>
-      <span><i class="swatch reserved"></i>Reserved</span>
-      <span><i class="swatch closed"></i>Closed</span>
+<section class="silicon" id="silicon" aria-labelledby="silicon-h">
+  <div class="wrap silicon-grid">
+    <div>
+      <div class="die" id="die">
+        <img src="{{ url_for('static', filename='img/die.jpg') }}" alt="Rendered layout of the bay engine chip: gold signal wiring and pale power straps over rows of standard cells" width="1400" height="1400" decoding="async">
+        <canvas aria-hidden="true"></canvas>
+      </div>
+      <p class="die-caption">Rendered layer by layer from the final signed-off layout (GDS), {{ '%.2f'|format(chip.die_um / 1000) }} mm square. It is a render, not a photograph: the chip has not been manufactured. Every glowing point is a real flip-flop at its placed position. The sweep is slowed down; on silicon it takes 69 clock cycles, 1.7 µs at {{ chip.clock_mhz }} MHz.</p>
     </div>
-    <p class="engine-note" id="engine-note" hidden></p>
-    <dl class="stat-strip">
-      <div><dt>Occupied</dt><dd id="occ-n">–</dd></div>
-      <div><dt>Reserved online</dt><dd id="res-n">–</dd></div>
-      <div><dt>Lot full</dt><dd id="occ-pct">–</dd></div>
-      <div><dt>Busiest in next 24 h</dt><dd id="peak">–</dd></div>
-    </dl>
-    <p class="btn-row" style="margin-top:1.25rem"><a class="btn" href="/book">Book a bay</a> <a class="btn secondary" href="/how-it-works">See how it works</a></p>
-  </div>
 
-  <aside aria-label="Cameras">
-    <div id="cameras"></div>
-    {% if mode == 'demo' %}
-    <p class="small muted" style="margin-top:.9rem">These are recorded clips. The detection boxes and bay colours were produced by the system's own YOLOv8, DeepSORT and pixel-counting pipeline, then replayed here in step with the map.</p>
-    {% endif %}
-  </aside>
-</section>
+    <div class="silicon-side">
+      <div>
+        <h2 id="silicon-h">The bay engine, as laid out in silicon</h2>
+        <p class="lede">Each bay owns 13 counter flip-flops. When the lot changes, the sweep visits them bay by bay, in the same order the footage above is checked.</p>
+      </div>
 
-<section class="grid-even" style="margin-top:2.5rem">
-  <div class="panel">
-    <div class="panel-title">
-      <div><h2>Next 24 hours</h2><p id="forecast-model">LSTM forecast from the current occupancy</p></div>
+      <div class="inspect">
+        <div class="inspect-head">
+          <label for="bay-pick">Inspect a bay</label>
+          <select id="bay-pick">{% for b in range(1, 70) %}<option value="{{ b - 1 }}"{% if b == 23 %} selected{% endif %}>Bay {{ b }}</option>{% endfor %}</select>
+        </div>
+        <dl class="facts">
+          <div><dt>Camera says</dt><dd id="i-status">–</dd></div>
+          <div><dt>Flip-flops for this bay</dt><dd>13 counter, 2 streak, 1 stable</dd></div>
+          <div><dt>Where on the die</dt><dd id="i-where">–</dd></div>
+          <div><dt>Spread of its cells</dt><dd id="i-spread">–</dd></div>
+        </dl>
+      </div>
+
+      <fieldset class="toggles">
+        <legend>Show on the die</legend>
+        <label class="toggle"><input class="switch" type="checkbox" data-layer="sweep" checked><span><strong>Bay counters and sweep</strong><span>897 counter flip-flops light up bay by bay when the footage changes.</span></span></label>
+        <label class="toggle"><input class="switch" type="checkbox" data-layer="chain" checked><span><strong>Scan chain</strong><span>All {{ '{:,}'.format(chip.scan_flops) }} flip-flops stitched in their real order, with test data shifting through.</span></span></label>
+        <label class="toggle"><input class="switch" type="checkbox" data-layer="bist" checked><span><strong>Self-test generator</strong><span>The 32-bit LFSR that checks the chip at power-on. <span id="bist-sig" style="display:inline;margin:0"></span></span></span></label>
+      </fieldset>
+
+      <dl class="facts big">
+        <div><dt>Process</dt><dd>SkyWater 130 nm</dd></div>
+        <div><dt>Clock, signed off</dt><dd>{{ chip.clock_mhz }} MHz, {{ chip.corners }} corners</dd></div>
+        <div><dt>Logic cells</dt><dd>{{ '{:,}'.format(chip.logic_cells) }}</dd></div>
+        <div><dt>Physical checks</dt><dd>{% if chip.drc == 0 and chip.lvs %}DRC and LVS clean{% else %}See sign-off report{% endif %}</dd></div>
+        <div><dt>Bay checks on this footage</dt><dd id="f-checks">–</dd></div>
+        <div><dt>Disagreements with software</dt><dd id="f-mismatch">–</dd></div>
+      </dl>
+
+      <figure class="closeup">
+        <img src="{{ url_for('static', filename='img/die-cells.jpg') }}" alt="Close-up render with the upper metal removed: rows of standard cells, their gates and first-layer wiring" width="1500" height="1000" loading="lazy" decoding="async">
+        <figcaption>The dashed box on the die, 90 × 60 µm, with the upper metal layers hidden: individual cells, their transistor gates and the first wiring layer.</figcaption>
+      </figure>
+
+      <div class="btn-row">
+        <a class="btn" href="/chip">Run the chip in your browser</a>
+        <a class="btn secondary" href="/how-it-works#h-silicon">How it was built</a>
+      </div>
     </div>
-    <div class="chart" id="forecast"></div>
-    <p id="advice" style="margin-top:.75rem"></p>
-  </div>
-  <div class="panel">
-    <div class="panel-title">
-      <div><h2>Entry lane speeds</h2><p>Measured by the lane camera. Plates cannot be read from straight overhead, so readings are anonymous.</p></div>
-      <span class="limit-sign" aria-label="Speed limit {{ speed_limit|int }} km/h">{{ speed_limit|int }}</span>
-    </div>
-    <ul class="events" id="speeds"><li class="empty">Waiting for the next car to pass.</li></ul>
   </div>
 </section>
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/dieview.js') }}"></script>
 <script>
 (async function () {
-  const map = new LotMap(document.getElementById("lot"), { label: "Lot A, live bay map" });
+  const $ = (id) => document.getElementById(id);
+  const WORD = { available: "Free", occupied: "Taken", reserved: "Reserved online", maintenance: "Closed" };
+  let slots = [], inspected = 22;
 
-  function setSummary(s) {
-    document.getElementById("free-n").textContent = s.available;
-    document.getElementById("total-n").textContent = s.total;
-    document.getElementById("occ-n").textContent = s.occupied;
-    document.getElementById("res-n").textContent = s.reserved;
-    document.getElementById("occ-pct").textContent = Math.round(s.occupancy_pct) + "%";
+  const die = new DieView($("die"), { closeup: [200, 230, 290, 290] });
+  const map = new LotMap($("lot"), {
+    label: "Lot A, live overhead camera with bay states", inspectable: true, chips: true,
+    onInspect: (s) => pick(s.slot_index),
+  });
+
+  function pick(i) {
+    inspected = i;
+    $("bay-pick").value = String(i);
+    die.select(i);
+    const s = slots.find((x) => x.slot_index === i);
+    if (s) map.inspect(s.id);
+    showInspected();
+  }
+  function showInspected() {
+    const s = slots.find((x) => x.slot_index === inspected);
+    const st = $("i-status");
+    st.textContent = s ? WORD[s.effective_status] : "–";
+    st.style.color = s && s.effective_status === "available" ? "var(--green)" : s && s.effective_status === "reserved" ? "var(--amber)" : "var(--ink)";
+    const info = die.bayInfo(inspected);
+    if (info) {
+      $("i-where").textContent = `${info.x} µm, ${info.y} µm`;
+      $("i-spread").textContent = `${info.w} × ${info.h} µm`;
+    }
+  }
+  $("bay-pick").addEventListener("change", (e) => pick(Number(e.target.value)));
+  document.querySelectorAll("[data-layer]").forEach((c) => c.addEventListener("change", () => die.set(c.dataset.layer, c.checked)));
+  die.ready.then(() => pick(inspected));
+
+  // ---- latest changes list
+  const changes = $("changes");
+  function logChange(s, prev) {
+    const verb = s.effective_status === "available" ? (prev === "reserved" ? "reservation ended" : "became free")
+      : s.effective_status === "reserved" ? "was reserved online"
+      : s.effective_status === "maintenance" ? "was closed" : "was taken";
+    const cls = s.effective_status === "available" ? "free" : s.effective_status === "reserved" ? "reserved" : "";
+    if (changes.querySelector(".muted")) changes.innerHTML = "";
+    const li = document.createElement("li");
+    li.className = "fresh";
+    const now = new Date();
+    li.innerHTML = `<span class="mark ${cls}" aria-hidden="true"></span><span class="what">Bay ${s.bay} ${verb}</span><time datetime="${now.toISOString()}">${now.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" })}</time>`;
+    changes.prepend(li);
+    while (changes.children.length > 4) changes.lastChild.remove();
   }
 
+  function setSummary(s) {
+    $("free-n").textContent = s.available;
+    $("total-n").textContent = s.total;
+    $("free-live").textContent = `${s.available} of ${s.total} bays free in Lot A`;
+    $("res-n").textContent = s.reserved;
+  }
+
+  let first = true;
   async function loadSlots() {
     const data = await PV.api("/api/slots");
-    map.update(data.slots);
+    slots = data.slots;
+    const changed = map.update(data.slots) || [];
+    if (first) { map.inspect((slots.find((x) => x.slot_index === inspected) || {}).id); first = false; }
+    else if (changed.length) {
+      changed.slice(0, 4).reverse().forEach((c) => logChange(c.slot, c.prev));
+      map.sweep(); die.sweep();
+    }
     setSummary(data.summary);
+    showInspected();
   }
 
   async function loadStatus() {
     const st = await PV.api("/api/status");
-    document.getElementById("price-now").textContent = PV.rupees(st.price_now.car_per_hour);
-    document.getElementById("price-mult").textContent = st.price_now.multiplier.toFixed(2) + "×";
+    $("price-now").textContent = PV.rupees(st.price_now.car_per_hour);
+    $("price-mult").textContent = st.price_now.multiplier.toFixed(2) + "×";
     return st;
   }
 
   async function loadForecast() {
     const f = await PV.api("/api/forecast");
-    PV.forecastChart(document.getElementById("forecast"), f.hourly_projections);
-    document.getElementById("advice").textContent = f.advice;
-    document.getElementById("peak").textContent = `${f.peak_hour}, ${Math.round(f.peak_occupancy_pct)}%`;
+    PV.forecastChart($("forecast"), f.hourly_projections);
+    $("advice").textContent = f.advice;
+    $("peak").textContent = `${f.peak_hour}, ${Math.round(f.peak_occupancy_pct)}%`;
   }
 
-  const speedList = document.getElementById("speeds");
-  function speedItem(e) {
+  const speedList = $("speeds");
+  function addSpeed(e, fresh = true) {
+    if (speedList.querySelector(".empty")) speedList.innerHTML = "";
     const over = e.speed > PV.speedLimit;
     const li = document.createElement("li");
     li.innerHTML = `<span class="speed-chip ${over ? "over" : ""}">${e.speed.toFixed(0)}<small> km/h</small></span>
       <span>${PV.esc(PV.speedVerdict(e))}${e.plate ? "<br>" + PV.plateHTML(e.plate) : ""}</span>
       <span class="small muted">${PV.time(e.timestamp)}</span>`;
-    return li;
-  }
-  function addSpeed(e) {
-    if (speedList.querySelector(".empty")) speedList.innerHTML = "";
-    speedList.prepend(speedItem(e));
-    while (speedList.children.length > 6) speedList.lastChild.remove();
+    if (fresh) li.classList.add("fresh");
+    speedList.prepend(li);
+    while (speedList.children.length > 5) speedList.lastChild.remove();
   }
 
   const st = await loadStatus();
-  const camBox = document.getElementById("cameras");
-  st.cameras.slice().sort((a, b) => (a.type === "lot" ? -1 : 1)).forEach((c) => camBox.appendChild(PV.cameraFigure(c)));
+  const lane = st.cameras.find((c) => c.type !== "lot");
+  if (lane) $("lane-cam").appendChild(PV.cameraFigure(lane));
   const lotCam = st.cameras.find((c) => c.type === "lot");
   const eng = lotCam && lotCam.bay_engine;
   if (eng && eng.engine === "chip") {
-    const note = document.getElementById("engine-note");
-    note.innerHTML = eng.live
-      ? 'Bay states computed live by the <a href="/how-it-works#h-silicon">bay_engine chip</a> (Verilog, simulated).'
-      : `Bay states computed by the <a href="/how-it-works#h-silicon">bay_engine chip</a> (Verilog, simulated), verified identical to the software on ${eng.bay_checks.toLocaleString("en-IN")} bay checks.`;
-    note.hidden = false;
+    $("f-checks").textContent = eng.bay_checks.toLocaleString("en-IN");
+    $("f-mismatch").textContent = String(eng.mismatches_vs_software);
+    if (eng.self_test_signature) $("bist-sig").textContent = `Last signature ${eng.self_test_signature}, ${eng.self_test === "pass" ? "pass" : eng.self_test}.`;
+  } else {
+    $("f-checks").textContent = "Not run";
+    $("f-mismatch").textContent = "–";
   }
   await loadSlots();
+  die.ready.then(() => die.sweep());
   loadForecast();
   const traffic = await PV.api("/api/traffic");
-  traffic.events.slice(0, 6).reverse().forEach(addSpeed);
+  traffic.events.slice(0, 5).reverse().forEach((e) => addSpeed(e, false));
 
   if (PV.socket) {
     let pending = false;
@@ -133,7 +254,7 @@
       setTimeout(() => { pending = false; loadSlots(); }, 150);
     });
     PV.socket.on("booking", loadSlots);
-    PV.socket.on("speed", addSpeed);
+    PV.socket.on("speed", (e) => addSpeed(e, true));
   }
   setInterval(loadStatus, 30000);
   setInterval(loadForecast, 5 * 60000);

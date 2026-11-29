@@ -23,3 +23,4 @@ silicon/openlane/runs/
 silicon/gen/tiny/
 silicon/tests/*.xml
 results.xml
+silicon/dft/build/

@@ -1,0 +1,80 @@
+{
+  "design": "bay_engine",
+  "results_dir": "OpenROAD-flow-scripts results, variant \"eco\" (final layout with scan chain and ECO buffer)",
+  "timing": {
+    "ss_100C_1v60": {
+      "role": "slow process, hot, low voltage (standard worst-case setup corner)",
+      "setup_worst_slack_ns": 4.108,
+      "setup_tns_ns": 0.0,
+      "hold_worst_slack_ns": 0.809,
+      "hold_tns_ns": 0.0,
+      "max_slew_violations": 0,
+      "max_cap_violations": 0,
+      "power_mw": 10.2,
+      "fmax_mhz": 47.9
+    },
+    "tt_025C_1v80": {
+      "role": "typical",
+      "setup_worst_slack_ns": 12.611,
+      "setup_tns_ns": 0.0,
+      "hold_worst_slack_ns": 0.37,
+      "hold_tns_ns": 0.0,
+      "max_slew_violations": 0,
+      "max_cap_violations": 0,
+      "power_mw": 12.8,
+      "fmax_mhz": 80.7
+    },
+    "ff_n40C_1v95": {
+      "role": "fast process, cold, high voltage (standard worst-case hold corner)",
+      "setup_worst_slack_ns": 13.658,
+      "setup_tns_ns": 0.0,
+      "hold_worst_slack_ns": 0.228,
+      "hold_tns_ns": 0.0,
+      "max_slew_violations": 0,
+      "max_cap_violations": 0,
+      "power_mw": 14.9,
+      "fmax_mhz": 88.2
+    },
+    "ff_100C_1v95": {
+      "role": "fast process, hot, high voltage",
+      "setup_worst_slack_ns": 13.68,
+      "setup_tns_ns": 0.0,
+      "hold_worst_slack_ns": 0.28,
+      "hold_tns_ns": 0.0,
+      "max_slew_violations": 0,
+      "max_cap_violations": 0,
+      "power_mw": 15.9,
+      "fmax_mhz": 88.3
+    },
+    "ss_n40C_1v60": {
+      "role": "slow process, cold, low voltage (temperature inversion; extra corner)",
+      "setup_worst_slack_ns": -0.283,
+      "setup_tns_ns": -1.231,
+      "hold_worst_slack_ns": 0.683,
+      "hold_tns_ns": 0.0,
+      "max_slew_violations": 39,
+      "max_cap_violations": 8,
+      "power_mw": 9.83,
+      "fmax_mhz": 39.6
+    }
+  },
+  "drc_magic": {
+    "violations": 0,
+    "rules_violated": [],
+    "deck": "Magic sky130A drc(full)"
+  },
+  "drc_klayout": {
+    "skipped": "this KLayout build has no Ruby interpreter, which the SkyWater DRC deck needs",
+    "violations": null,
+    "deck": "KLayout sky130A_mr.drc"
+  },
+  "lvs": {
+    "result": "Circuits match uniquely.",
+    "devices_layout": 8552,
+    "devices_netlist": 8552,
+    "nets_layout": 8695,
+    "nets_netlist": 8695,
+    "pin_mismatches": 0
+  },
+  "seconds": 320
+}

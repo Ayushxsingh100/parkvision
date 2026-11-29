@@ -1,0 +1,40 @@
+free_count[3]                              |free_count[3]                              
+free_count[6]                              |free_count[6]                              
+overrun                                    |overrun                                    
+free_count[1]                              |free_count[1]                              
+free_count[4]                              |free_count[4]                              
+free_count[0]                              |free_count[0]                              
+scan_en                                    |scan_en                                    
+rst_n                                      |rst_n                                      
+rd_bay[4]                                  |rd_bay[4]                                  
+rd_bay[5]                                  |rd_bay[5]                                  
+rd_bay[3]                                  |rd_bay[3]                                  
+rd_bay[2]                                  |rd_bay[2]                                  
+rd_bay[1]                                  |rd_bay[1]                                  
+rd_bay[0]                                  |rd_bay[0]                                  
+scan_in                                    |scan_in                                    
+pix_valid                                  |pix_valid                                  
+rd_bay[6]                                  |rd_bay[6]                                  
+cfg_threshold[6]                           |cfg_threshold[6]                           
+cfg_threshold[5]                           |cfg_threshold[5]                           
+cfg_threshold[4]                           |cfg_threshold[4]                           
+cfg_threshold[10]                          |cfg_threshold[10]                          
+cfg_threshold[3]                           |cfg_threshold[3]                           
+cfg_threshold[9]                           |cfg_threshold[9]                           
+cfg_threshold[8]                           |cfg_threshold[8]                           
+cfg_threshold[7]                           |cfg_threshold[7]                           
+cfg_threshold[2]                           |cfg_threshold[2]                           
+cfg_threshold[1]                           |cfg_threshold[1]                           
+cfg_threshold[12]                          |cfg_threshold[12]                          
+cfg_threshold[11]                          |cfg_threshold[11]                          
+cfg_threshold[0]                           |cfg_threshold[0]                           
+sof                                        |sof                                        
+pix                                        |pix                                        
+bist_start                                 |bist_start                                 
+clk                                        |clk                                        
+---------------------------------------------------------------------------------------
+Cell pin lists are equivalent.
+Device classes bay_engine and bay_engine are equivalent.
+
+Final result: Circuits match uniquely.
+.

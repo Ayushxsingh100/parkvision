@@ -19,3 +19,9 @@ jobs:
         run: cd silicon && make synth
       - name: Chip as the parking system's bay engine (Python calls the compiled RTL)
         run: python -m silicon.chip_engine --build && python -m pytest -q silicon/tests/test_chip_engine.py
+      - name: Browser build of the chip (static/chip/bay_engine.wasm) on all 679 frames
+        run: python -m silicon.web_chip --check
+      - name: Scan test patterns (ATPG) for every stuck-at fault
+        run: pip install python-sat && python -m silicon.dft.atpg
+      - name: Tiny Tapeout edition (cocotb)
+        run: cd tinytapeout/test && make

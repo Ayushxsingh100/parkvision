@@ -113,3 +113,40 @@ def test_public_views_mask_plates():
     from backend.app import mask_plate
     assert mask_plate("PB32AB1234") == "PB32 •••• 34"
     assert not re.search(r"AB12", mask_plate("PB32AB1234"))
+
+
+def test_chip_page_and_browser_build(client):
+    r = client.get("/chip")
+    assert r.status_code == 200
+    assert b"Run the chip" in r.data
+    w = client.get("/static/chip/bay_engine.wasm")
+    assert w.status_code == 200
+    assert w.data[:4] == b"\x00asm"
+    assert w.mimetype == "application/wasm"
+    m = client.get("/static/chip/manifest.json").get_json()
+    assert m["num_bays"] == 69 and len(m["positions"]) == 69
+    assert m["bist_golden"] == "1077179D"
+    for f in m["frames"]:
+        assert client.get(f["photo"]).status_code == 200
+        assert client.get(f["edges"]).status_code == 200
+        assert len(f["software_counts"]) == 69
+
+
+def test_metrics_include_signoff_and_dft(client):
+    m = client.get("/api/ai/metrics").get_json()
+    si = m.get("silicon", {})
+    assert si.get("signoff", {}).get("lvs", {}).get("result", "").startswith("Circuits match uniquely")
+    assert si.get("dft", {}).get("test_coverage_pct") == 100.0
+
+
+def test_home_shows_real_footage_and_die(client):
+    lot = next(c for c in client.get("/api/cameras").get_json() if c["type"] == "lot")
+    assert lot["clean_video"].endswith("-clean.mp4")
+    assert client.get(lot["clean_video"]).status_code == 200
+    page = client.get("/").data.decode()
+    assert "/static/img/die.jpg" in page and "8,552" in page and "DRC and LVS clean" in page
+    flops = client.get("/static/chip/flops.json").get_json()
+    assert len(flops) == 1255
+    counters = [f for f in flops if f[2] == "cnt"]
+    assert len(counters) == 69 * 13                          # 13-bit counter per bay, bay index = bit // 13
+    assert all(0 <= f[0] <= 1 and 0 <= f[1] <= 1 for f in flops)

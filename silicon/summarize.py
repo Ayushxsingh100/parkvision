@@ -48,16 +48,17 @@ def main():
     layout = json.load(open(R("results", "layout.json"))) if os.path.exists(R("results", "layout.json")) else None
 
     W, H, B = 1100, 720, 69
+    CLOCK_MHZ = layout.get("clock_mhz", 50) if layout else 50
     cpf = W * H + B + 2
     summary = {
         "design": "bay_engine (69-bay streaming occupancy detector, Lot A)",
-        "technology": "SkyWater SKY130, sky130_fd_sc_hd, typical corner 25C 1.8V",
+        "technology": "SkyWater SKY130, sky130_fd_sc_hd",
         "verification": verification,
         "synthesis": {"tool": "Yosys 0.33 + ABC", "cells": cells, "flip_flops": flops,
                       "cell_area_um2": round(area, 1), "cell_area_mm2": round(area / 1e6, 4),
                       "estimated_logic_delay_ns": delay,
                       "note": "pre-layout: logic delay without wires; area of standard cells only"},
-        "throughput": {"clock_mhz": 50, "cycles_per_frame": cpf, "frames_per_second": round(50e6 / cpf, 1)},
+        "throughput": {"clock_mhz": CLOCK_MHZ, "cycles_per_frame": cpf, "frames_per_second": round(CLOCK_MHZ * 1e6 / cpf, 1)},
         "self_test": {"frames": 4, "cycles": 4 * (W * H + B + 4),
                       "named_faults_detected": f"{fc['named']['detected']}/{fc['named']['injected']}",
                       "sampled_gate_faults_detected_pct": fc["gate_level"]["coverage_pct"],

@@ -3,22 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FFFFFF">
   <title>{% block title %}ParkVision{% endblock %} – ParkVision</title>
   <meta name="description" content="ParkVision watches a car park through its cameras: which bays are free, how fast cars drive, what a bay costs right now, and the best route to it.">
   <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/InstrumentSans-Variable.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   {% block head %}{% endblock %}
 </head>
 <body data-mode="{{ mode }}" data-speed-limit="{{ speed_limit|int }}">
-  <a class="visually-hidden" href="#main">Skip to content</a>
+  <a class="visually-hidden skip-link" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="brand" href="/"><span class="p-sign" aria-hidden="true">P</span>ParkVision</a>
+      <a class="brand" href="/"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="6" fill="none" stroke="#16202A" stroke-width="2"/><path d="M10 21V7h5a4 4 0 0 1 0 8h-5" fill="none" stroke="#157A4D" stroke-width="2.4" stroke-linejoin="round"/></svg>ParkVision</a>
       <nav class="nav" aria-label="Main">
-        <a href="/" {% if active == 'overview' %}aria-current="page"{% endif %}>Overview</a>
+        <a href="/" {% if active == 'overview' %}aria-current="page"{% endif %}>Live lot</a>
         <a href="/book" {% if active == 'book' %}aria-current="page"{% endif %}>Book a bay</a>
         <a href="/gate" {% if active == 'gate' %}aria-current="page"{% endif %}>Gate desk</a>
         <a href="/how-it-works" {% if active == 'how' %}aria-current="page"{% endif %}>How it works</a>
+        <a href="/chip" {% if active == 'chip' %}aria-current="page"{% endif %}>Run the chip</a>
         <a href="/admin" {% if active == 'admin' %}aria-current="page"{% endif %}>Admin</a>
       </nav>
       <div class="header-status" title="{% if mode == 'demo' %}Camera results are pre-computed and replayed in a loop. Bookings, pricing, routing and forecasts run live.{% else %}Cameras are processed in real time.{% endif %}">
@@ -28,15 +31,17 @@
     </div>
   </header>
 
-  <main id="main">
+  <main id="main" {% block main_attrs %}{% endblock %}>
+    {% block main %}
     <div class="wrap">
       {% block content %}{% endblock %}
     </div>
+    {% endblock %}
   </main>
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>ParkVision: computer vision and soft computing for parking. Student project.</p>
+      <p>ParkVision by Ayush Kumar Singh: computer vision, soft computing and a custom chip for parking.</p>
       <p>{% if mode == 'demo' %}Demo: payments are simulated, data resets on restart.{% endif %} <a href="https://github.com/Ayushxsingh100/parkvision" id="repo-link">Source code</a></p>
     </div>
   </footer>

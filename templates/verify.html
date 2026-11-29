@@ -8,7 +8,7 @@
   {% else %}
     <h1>Ticket {{ receipt.receipt_id }}</h1>
     {% if status == 'valid' %}
-      <div class="notice" style="border-color:var(--free);background:#DDF1E6;margin-top:1rem"><p><strong>Valid.</strong> This ticket is genuine and the parking time has not run out.</p></div>
+      <div class="notice ok" style="margin-top:1rem"><p><strong>Valid.</strong> This ticket is genuine and the parking time has not run out.</p></div>
     {% elif status == 'expired' %}
       <div class="notice warn" style="margin-top:1rem"><p><strong>Expired.</strong> The ticket is genuine but the paid time is over.</p></div>
     {% else %}

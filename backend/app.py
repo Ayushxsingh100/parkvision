@@ -174,9 +174,40 @@ def inject_globals():
     return {"mode": Config.MODE, "speed_limit": Config.SPEED_LIMIT_KMPH}
 
 
+_CHIP_FACTS = None
+
+
+def chip_facts() -> dict:
+    """Headline numbers of the signed-off chip, read from silicon/results (cached)."""
+    global _CHIP_FACTS
+    if _CHIP_FACTS is None:
+        from backend.config import ROOT_DIR
+        res = os.path.join(ROOT_DIR, "silicon", "results")
+        facts = {"logic_cells": 8552, "scan_flops": 1255, "clock_mhz": 40, "die_um": 530.98,
+                 "corners": 4, "drc": 0, "lvs": True, "test_coverage": 100.0}
+        try:
+            with open(os.path.join(res, "layout.json"), encoding="utf-8") as f:
+                lay = json.load(f)
+            facts.update(logic_cells=lay["standard_cells_logic"], scan_flops=lay["scan_flip_flops"],
+                         clock_mhz=int(lay["clock_mhz"]), die_um=lay["die_um"][0])
+            with open(os.path.join(res, "signoff.json"), encoding="utf-8") as f:
+                so = json.load(f)
+            timing = so.get("timing", {})
+            facts["corners"] = sum(1 for c in timing.values() if isinstance(c, dict) and c.get("setup_worst_slack_ns", -1) >= 0
+                                   and c.get("hold_worst_slack_ns", -1) >= 0)
+            facts["drc"] = so.get("drc_magic", {}).get("violations", 0)
+            facts["lvs"] = "match" in so.get("lvs", {}).get("result", "")
+            with open(os.path.join(res, "dft.json"), encoding="utf-8") as f:
+                facts["test_coverage"] = json.load(f)["test_coverage_pct"]
+        except (OSError, KeyError, ValueError):
+            pass
+        _CHIP_FACTS = facts
+    return _CHIP_FACTS
+
+
 @app.route("/")
 def page_overview():
-    return render_template("overview.html", active="overview")
+    return render_template("overview.html", active="overview", chip=chip_facts())
 
 
 @app.route("/book")
@@ -192,6 +223,11 @@ def page_gate():
 @app.route("/admin")
 def page_admin():
     return render_template("admin.html", active="admin")
+
+
+@app.route("/chip")
+def page_chip():
+    return render_template("chip.html", active="chip")
 
 
 @app.route("/how-it-works")
@@ -343,6 +379,11 @@ def api_ai_metrics():
     if os.path.exists(chip):
         with open(chip, encoding="utf-8") as f:
             out["silicon"] = json.load(f)
+        for key, name in (("signoff", "signoff.json"), ("dft", "dft.json")):
+            extra = os.path.join(os.path.dirname(chip), name)
+            if os.path.exists(extra):
+                with open(extra, encoding="utf-8") as f:
+                    out["silicon"][key] = json.load(f)
         lot = next((c for c in runtime().camera_list() if c.get("bay_engine")), None)
         if lot:
             out["silicon"]["bay_engine_in_use"] = lot["bay_engine"]

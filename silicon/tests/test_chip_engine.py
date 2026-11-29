@@ -60,3 +60,23 @@ def test_demo_timeline_was_produced_by_the_chip():
     assert eng["engine"] == "chip"
     assert eng["mismatches_vs_software"] == 0
     assert eng["bay_checks"] == eng["frames"] * 69
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is needed to run the WebAssembly build")
+def test_browser_build_matches_software_on_demo_frames(tmp_path):
+    """The .wasm the website serves agrees with the Python detector (first 30 video frames)."""
+    import json
+    import subprocess
+    masks = os.path.join(ROOT, "silicon", "build", "masks.bin")
+    soft = os.path.join(ROOT, "silicon", "build", "software.json")
+    if not (os.path.exists(masks) and os.path.exists(soft)):
+        pytest.skip("run `make verify` in silicon/ first")
+    d = json.load(open(soft))
+    d["frames"] = d["frames"][:30]
+    small = tmp_path / "software.json"
+    small.write_text(json.dumps(d))
+    out = subprocess.run(["node", os.path.join(ROOT, "silicon", "tests", "wasm_check.mjs"),
+                          os.path.join(ROOT, "static", "chip", "bay_engine.wasm"), masks, str(small)],
+                         capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert "0 mismatches" in out.stdout and "signature 1077179D" in out.stdout

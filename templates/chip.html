@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Run the chip{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Run the chip</h1>
+    <p>This is ParkVision's bay-counting chip, the Verilog design behind the bay map, compiled to WebAssembly. Your browser clocks it one pixel at a time. Nothing is sent to the server.</p>
+  </div>
+</div>
+
+<section class="chip-layout" aria-label="Chip simulator">
+  <div class="panel flush chip-viewer">
+    <div class="chip-toolbar">
+      <div class="segmented" role="radiogroup" aria-label="Camera frame" id="frame-picker"></div>
+      <div class="segmented" role="radiogroup" aria-label="View">
+        <label><input type="radio" name="view" value="photo" checked><span>Camera</span></label>
+        <label><input type="radio" name="view" value="edges"><span>What the chip sees</span></label>
+      </div>
+    </div>
+    <canvas id="chip-canvas" width="1100" height="720" aria-label="Lot A camera frame with the chip's bay counters drawn on each bay" role="img"></canvas>
+    <p class="chip-hover small" id="chip-hover">Click a bay to park or remove a car, then run the frame.</p>
+  </div>
+
+  <aside class="chip-panel" aria-label="The chip">
+    <div class="chip-name">
+      <h2>bay_engine</h2>
+      <p>SkyWater 130 nm, 0.28 mm², 1,255 scan flip-flops, 69 counters</p>
+    </div>
+    <dl class="chip-pins">
+      <div><dt>State</dt><dd id="pin-state">Loading</dd></div>
+      <div><dt>Clock cycles</dt><dd id="pin-cycles">0</dd></div>
+      <div><dt>Pixel (x, y)</dt><dd id="pin-xy">–</dd></div>
+      <div><dt>Sweep bay</dt><dd id="pin-sweep">–</dd></div>
+      <div class="wide"><dt>free_count</dt><dd id="pin-free">–</dd></div>
+    </dl>
+    <div class="chip-controls">
+      <button class="btn wide" id="btn-run" disabled>Run frame</button>
+      <div class="segmented chip-speed" role="radiogroup" aria-label="Speed">
+        <label><input type="radio" name="speed" value="watch" checked><span>Watch</span></label>
+        <label><input type="radio" name="speed" value="fast"><span>Full speed</span></label>
+      </div>
+      <div class="btn-row">
+        <button class="btn secondary small" id="btn-bist" disabled>Run self-test</button>
+        <button class="btn secondary small" id="btn-reset" disabled>Reset chip</button>
+      </div>
+    </div>
+    <div class="chip-bist" id="bist" hidden>
+      <div class="bist-frames" id="bist-frames" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <p id="bist-line"></p>
+    </div>
+    <div class="chip-result" id="result" aria-live="polite">Loading the chip…</div>
+  </aside>
+</section>
+
+<section class="panel chip-bank-panel" aria-labelledby="bank-h">
+  <div class="panel-title">
+    <div>
+      <h2 id="bank-h">Counter bank</h2>
+      <p>One 13-bit counter per bay, read straight out of the chip's registers. A bay is occupied when its count reaches <span id="thr">777</span>. Dots show frames waiting for confirmation: the chip only changes its mind after 3 frames in a row.</p>
+    </div>
+  </div>
+  <ol class="chip-bank" id="bank"></ol>
+</section>
+
+<section class="chapter chip-notes" aria-labelledby="notes-h">
+  <div>
+    <h2 id="notes-h">What is running here</h2>
+    <p>The file your browser loaded is the chip's Verilog (<a href="https://github.com/Ayushxsingh100/parkvision/blob/main/silicon/rtl/bay_engine.v">bay_engine.v</a>), turned into C++ by Yosys's cycle-accurate simulator and compiled to WebAssembly with clang. It is about 100 KB.</p>
+    <p>It is the same design that was laid out on SkyWater 130 nm. The software still does the image clean-up (grey, blur, threshold), as an image processor would in a smart camera. The chip does the counting, the threshold and the 3-frame hysteresis.</p>
+  </div>
+  <div>
+    <h3 style="margin-bottom:.5rem">How we know it is right</h3>
+    <ul>
+      <li>This exact WebAssembly file was run on all 679 frames of the Lot A video: 46,851 bay decisions, 0 differences from the Python detector.</li>
+      <li>Three simulators agree: Python, Verilator and Yosys CXXRTL.</li>
+      <li>The self-test signature must equal <strong id="golden">1077179D</strong>, computed independently by a bit-exact Python model.</li>
+      <li>After every frame on this page, your browser recomputes the result with the software's rule and compares it, bay by bay.</li>
+    </ul>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chipsim.js') }}"></script>
+{% endblock %}

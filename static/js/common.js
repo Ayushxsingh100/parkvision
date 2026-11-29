@@ -133,10 +133,10 @@
     const pi = points.indexOf(peak);
     el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Forecast occupancy for the next 24 hours, peaking at ${peak.occupancy_pct}% at ${peak.hour_label}">
       ${grid}
-      <path d="${area}" fill="#1F5FBF" fill-opacity="0.12"/>
-      <path d="${line}" fill="none" stroke="#1F5FBF" stroke-width="2.5" stroke-linejoin="round"/>
-      <circle cx="${x(pi)}" cy="${y(peak.occupancy_pct)}" r="5" fill="#F2C230" stroke="#23272B" stroke-width="2"/>
-      <text x="${x(pi)}" y="${y(peak.occupancy_pct) - 10}" text-anchor="middle" style="font-weight:700;fill:#23272B">${Math.round(peak.occupancy_pct)}%</text>
+      <path d="${area}" fill="#1F5FBF" fill-opacity="0.1"/>
+      <path d="${line}" fill="none" stroke="#1F5FBF" stroke-width="2.25" stroke-linejoin="round"/>
+      <circle cx="${x(pi)}" cy="${y(peak.occupancy_pct)}" r="5" fill="#FFFFFF" stroke="#16202A" stroke-width="2"/>
+      <text x="${x(pi)}" y="${y(peak.occupancy_pct) - 10}" text-anchor="middle" style="font-weight:650;fill:#16202A">${Math.round(peak.occupancy_pct)}%</text>
       ${labels}
       <text x="${w - 8}" y="${y(85) - 5}" text-anchor="end">full</text>
     </svg>`;

@@ -163,22 +163,25 @@
     <ul>
       <li><strong>Verified against the software.</strong> Every frame of the parking video is streamed through the simulated chip (Verilator) and compared with the Python detector, bay by bay.</li>
       <li><strong>Self-test built in.</strong> An LFSR generates four pseudo-random test frames with different pixel densities; a 32-bit signature register (MISR) compresses the results. The signature must match a value computed by a bit-exact Python model.</li>
-      <li><strong>Laid out as a real chip.</strong> OpenROAD placed and routed the design on SkyWater 130 nm: floorplan, placement, clock tree, routing, parasitic extraction and timing sign-off.</li>
+      <li><strong>Laid out and signed off.</strong> OpenROAD placed and routed the design on SkyWater 130 nm. The layout then passed the checks a foundry asks for: timing at slow, typical and fast silicon, design rules with Magic and SkyWater's full rule deck, and layout-versus-schematic with Netgen, which confirms the drawn transistors are exactly the circuit that was designed.</li>
+      <li><strong>Testable in the factory.</strong> All 1,255 flip-flops are scan flip-flops linked into one chain, so a tester can load and read every one. Test patterns generated for every possible stuck wire catch all faults that can be caught at all; the rest are proven undetectable by a SAT solver.</li>
     </ul>
     <p><strong>The demo runs on this chip.</strong> The bay map on the <a href="/">Lot A page</a> is not computed by the Python counter. Each video frame is cleaned up in software (grey, blur, threshold), then streamed pixel by pixel into the compiled Verilog chip, which counts, thresholds and applies hysteresis, and the website reads its result pins. The camera pipeline switches between the chip and Python with one setting, and falls back to Python if the chip cannot be built.</p>
+    <p><a class="btn small" href="/chip">Run the chip in your browser</a></p>
     <p>The first layout attempt failed: the router ran out of tracks. The cause was two separate 69-way multiplexers reading the counters, one for counting and one for the sweep. They never work at the same time, so I merged them into one shared port. Logic area fell 10% and the design routed cleanly.</p>
-    <figure style="margin:1rem 0 0">
-      <img src="/static/img/chip-layout.jpg" alt="Routed layout of the bay-occupancy chip: dense blue, red and green metal wiring filling a square die" loading="lazy" style="width:100%;border-radius:4px">
-      <figcaption class="small muted" style="margin-top:.4rem">The routed chip, 0.51 × 0.51 mm. Blue is metal 1, red metal 2 (vertical wires), green metal 3 (horizontal wires). Power grid hidden.</figcaption>
+    <figure style="margin:1rem 0 1.25rem">
+      <img src="/static/img/die.jpg" alt="Rendered layout of the bay engine chip: gold signal wiring and pale power straps over rows of standard cells" width="1400" height="1400" loading="lazy" style="width:100%;height:auto;border-radius:4px;box-shadow:0 0 0 1px var(--control)">
+      <figcaption class="small muted" style="margin-top:.5rem">The signed-off chip with its scan chain, 0.53 × 0.53 mm, rendered from the final GDS (a render, not a photograph). Gold is the signal wiring on metals 2 and 3; the pale grid is the metal 4 and 5 power straps. The open area at bottom left is spare core space.</figcaption>
     </figure>
-    <p class="small muted" style="margin-top:.75rem">Not done: transistor-level LVS and full Magic DRC sign-off, and I/O pads. This is a core block, not a packaged chip.</p>
+    <p>Sign-off found real problems. At slow, hot silicon the first layout missed timing by 1.6 ns, so I re-ran layout with the optimiser working on the slow-corner library and set the clock at 40 MHz, twice what a 25 frames/s camera needs. Magic flagged 208 design-rule errors, all inside two standard cells from an old copy of the cell library; the current SkyWater library fixes them. One net was too slow after routing, so I inserted a buffer by hand (an ECO) and re-routed. LVS first failed because buffers added late in the flow had no power pins in the netlist export, although they are connected to the power rails in the layout; connecting them in the export made it pass.</p>
+    <p class="small muted" style="margin-top:.75rem">Not done: I/O pads and a padframe. This is a signed-off core block, not a packaged chip. A cut-down 8-bay version is packaged for a Tiny Tapeout shuttle.</p>
   </div>
   <div class="panel">
     <h3 style="margin-bottom:.75rem">The chip, block by block</h3>
-    <svg viewBox="0 0 560 300" role="img" aria-labelledby="chip-t chip-d" style="width:100%;height:auto">
+    <svg class="print-card" viewBox="0 0 560 300" role="img" aria-labelledby="chip-t chip-d" style="width:100%;height:auto">
       <title id="chip-t">Bay-occupancy chip block diagram</title>
       <desc id="chip-d">Pixels or self-test patterns enter, a bay lookup feeds a bank of 69 counters, an end-of-frame sweep applies threshold and hysteresis, producing bay results and a self-test signature.</desc>
-      <g font-family="Overpass, sans-serif" font-size="13" fill="#23272B">
+      <g font-family="Instrument Sans, system-ui, sans-serif" font-size="13" fill="#23272B">
         <rect x="10" y="20" width="120" height="50" rx="4" fill="#fff" stroke="#23272B" stroke-width="1.5"/>
         <text x="70" y="42" text-anchor="middle" font-weight="700">Pixel in</text><text x="70" y="59" text-anchor="middle" font-size="11" fill="#5B636B">1 per clock</text>
         <rect x="10" y="110" width="120" height="50" rx="4" fill="#FBEBB5" stroke="#C9A227" stroke-width="1.5"/>
@@ -267,18 +270,35 @@
       );
       rows.push(
         ["Bay checks against the Python detector", `${v.bay_checks.toLocaleString("en-IN")} (${v.frames} frames), ${v.bay_mismatches} mismatches`],
-        ["Standard cells (SKY130 HD)", `${sy.cells.toLocaleString("en-IN")}, of which ${sy.flip_flops.toLocaleString("en-IN")} flip-flops`],
+        ["Cells after synthesis, before scan (SKY130 HD)", `${sy.cells.toLocaleString("en-IN")}, of which ${sy.flip_flops.toLocaleString("en-IN")} flip-flops`],
       );
       if (L) rows.push(
-        ["Die size after layout", `${L.die_um[0]} × ${L.die_um[1]} µm (${L.die_area_mm2} mm²)`],
-        ["Timing at 50 MHz, after routing", `met, worst slack +${L.setup.worst_slack_ns} ns; 0 hold violations`],
-        ["Fastest clock this layout supports", `about ${L.estimated_fmax_mhz} MHz (${c.throughput.max_frames_per_second_at_fmax} frames/s)`],
+        ["Die size after layout", `${L.die_um[0]} × ${L.die_um[1]} µm (${L.die_area_mm2} mm²), ${(L.standard_cells_logic || sy.cells).toLocaleString("en-IN")} cells`],
+        ["Clock", `${L.clock_mhz || 50} MHz; the layout supports ${L.estimated_fmax_mhz} MHz on slow silicon${L.fmax_typical_mhz ? `, ${L.fmax_typical_mhz} MHz typical` : ""}`],
         ["Routing design-rule violations", `${L.routing_drc_violations}`],
-        ["Power at 50 MHz (default activity)", `${L.power_mw.total} mW`],
+        [`Power at ${L.clock_mhz || 50} MHz (typical, default activity)`, `${L.power_mw.total} mW`],
+      );
+      const so = c.signoff;
+      if (so && so.timing) {
+        const T = so.timing, std = ["ss_100C_1v60", "tt_025C_1v80", "ff_n40C_1v95", "ff_100C_1v95"].filter((k) => T[k]);
+        const bad = std.filter((k) => T[k].setup_worst_slack_ns < 0 || T[k].hold_worst_slack_ns < 0 || T[k].max_slew_violations || T[k].max_cap_violations);
+        const minHold = Math.min(...std.map((k) => T[k].hold_worst_slack_ns));
+        rows.push(["Timing at slow, typical and fast corners", bad.length ? `violations at ${bad.join(", ")}` :
+          `met at all ${std.length}: setup +${T.ss_100C_1v60.setup_worst_slack_ns.toFixed(2)} ns on slow silicon, hold +${minHold.toFixed(2)} ns, no slew or load violations`]);
+        const cold = T.ss_n40C_1v60;
+        if (cold) rows.push(["Slow and cold silicon (extra corner)", `runs up to ${cold.fmax_mhz} MHz` +
+          ((cold.max_slew_violations || cold.max_cap_violations) ? `; ${cold.max_slew_violations} slow-switching pins, so not signed off at this corner` : "")]);
+        if (so.drc_magic) rows.push(["Design rules, Magic full deck", `${so.drc_magic.violations} violations`]);
+        if (so.drc_klayout && so.drc_klayout.violations != null) rows.push(["Design rules, KLayout manufacturing deck", `${so.drc_klayout.violations} violations`]);
+        if (so.lvs) rows.push(["Layout vs schematic (Netgen)", `${so.lvs.result.replace(/\.$/, "")}: ${so.lvs.devices_layout.toLocaleString("en-IN")} cells, ${so.lvs.nets_layout.toLocaleString("en-IN")} nets`]);
+      }
+      const d = c.dft;
+      if (d) rows.push(
+        ["Scan test (ATPG)", `${d.patterns.total} patterns through ${d.scan_chain_length.toLocaleString("en-IN")} scan flip-flops catch ${d.fault_coverage_pct}% of ${d.faults.total.toLocaleString("en-IN")} stuck-at faults; the other ${d.faults.redundant_proven} are proven undetectable`],
       );
       rows.push(
-        ["Throughput at 50 MHz", `${c.throughput.frames_per_second} frames per second`],
-        ["Self-test, injected faults caught", `${st.named_faults_detected} named; ${st.sampled_gate_faults_detected_pct}% of ${st.sampled_gate_faults} random gate faults`],
+        [`Throughput at ${c.throughput.clock_mhz} MHz`, `${c.throughput.frames_per_second} frames per second`],
+        ["Built-in self-test alone", `${st.named_faults_detected} named faults; ${st.sampled_gate_faults_detected_pct}% of ${st.sampled_gate_faults} random gate faults`],
       );
       $("chip-stats").innerHTML = rows.map(([k, val]) => `<tr><td>${k}</td><td class="num"><strong>${PV.esc(val)}</strong></td></tr>`).join("");
     }

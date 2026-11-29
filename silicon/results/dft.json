@@ -1,0 +1,35 @@
+{
+  "netlist": {
+    "gates": 8480,
+    "scan_flip_flops": 1255,
+    "primary_inputs": 24,
+    "observation_points": 1300
+  },
+  "faults": {
+    "total": 19518,
+    "detected": 19452,
+    "redundant_proven": 66,
+    "aborted": 0,
+    "undetected": 66
+  },
+  "fault_coverage_pct": 99.66,
+  "test_coverage_pct": 100.0,
+  "patterns": {
+    "random": 844,
+    "deterministic_sat": 64,
+    "total": 908
+  },
+  "scan_chain_length": 1255,
+  "test_cycles_single_chain": 1141703,
+  "test_time_ms_at_40mhz_single_chain": 28.5,
+  "fault_model": "single stuck-at 0/1 on every gate output and every primary/scan input (clock and async reset nets excluded; covered by the chain flush test)",
+  "seconds": 33.2,
+  "scan_chain_check": {
+    "patterns_checked": 24,
+    "good_chip_mismatches": 0,
+    "faults_injected": 25,
+    "of_which_proven_undetectable": 5,
+    "fault_predictions_confirmed": 25,
+    "chain_length": 1255
+  }
+}

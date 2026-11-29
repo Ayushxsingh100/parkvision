@@ -28,6 +28,11 @@ TINY = {  # 64 x 32 frame, 2 columns x 3 rows of 8 x 6 bays, one hole
     "positions": [[4, 2], [4, 10], [4, 18], [30, 2], [30, 18]],
 }
 
+TT8 = {  # Tiny Tapeout version: 64 x 32 frame, 2 rows x 4 columns of 8 x 6 bays (one LED per bay)
+    "image_size": [64, 32], "slot_width": 8, "slot_height": 6,
+    "positions": [[x, y] for y in (5, 21) for x in (4, 20, 36, 52)],
+}
+
 
 def header(g, golden: int, name: str) -> str:
     L = []
@@ -103,6 +108,7 @@ def generate(name: str, cfg_path: str) -> str:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--tiny", action="store_true", help="also generate the small unit-test lot")
+    ap.add_argument("--tt8", action="store_true", help="also generate the 8-bay Tiny Tapeout lot")
     args = ap.parse_args()
     generate("lot_a", os.path.join(os.path.dirname(HERE), "config", "parking_slots.json"))
     if args.tiny:
@@ -110,3 +116,8 @@ if __name__ == "__main__":
         with open(tmp, "w") as f:
             json.dump(TINY, f)
         generate("tiny", tmp)
+    if args.tt8:
+        tmp = os.path.join(tempfile.gettempdir(), "parkvision_tt8_slots.json")
+        with open(tmp, "w") as f:
+            json.dump(TT8, f)
+        generate("tt8", tmp)
